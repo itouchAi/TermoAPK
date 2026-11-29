@@ -78,7 +78,8 @@ class NotificationService {
 
   static const MethodChannel _nativeChannel = MethodChannel('termostat_flow/notifications');
 
-  static OverlayEntry? _activeOverlay;
+  static final ValueNotifier<bool> hasActiveBanner = ValueNotifier<bool>(false);
+  static final List<OverlayEntry> _activeOverlays = <OverlayEntry>[];
   static Timer? _dismissTimer;
 
   static bool get _isAndroidNative =>
@@ -277,7 +278,8 @@ class NotificationService {
     AlertSeverity severity = AlertSeverity.info,
   }) {
     try {
-      final overlay = Overlay.of(context, rootOverlay: true);
+      final overlay = Overlay.maybeOf(context, rootOverlay: true);
+      if (overlay == null) return;
       _dismissBanner();
 
       final Color accent;
@@ -298,6 +300,11 @@ class NotificationService {
       }
 
       late final OverlayEntry entry;
+      void dismissThis() {
+        _removeSpecificEntry(entry);
+      }
+
+      final dismissKey = UniqueKey();
       entry = OverlayEntry(
         builder: (ctx) {
           final topPad = MediaQuery.of(ctx).padding.top + 10;
@@ -310,63 +317,85 @@ class NotificationService {
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF11131C).withValues(alpha: 0.96),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: accent.withValues(alpha: 0.65), width: 1.2),
-                      boxShadow: [
-                        BoxShadow(color: accent.withValues(alpha: 0.28), blurRadius: 24, offset: const Offset(0, 6)),
-                        BoxShadow(color: Colors.black.withValues(alpha: 0.65), blurRadius: 20),
-                      ],
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: accent.withValues(alpha: 0.18),
-                          ),
-                          child: Icon(icon, size: 18, color: accent),
+                  child: Dismissible(
+                    key: dismissKey,
+                    direction: DismissDirection.up,
+                    onDismissed: (_) => dismissThis(),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: dismissThis,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0E131F).withValues(alpha: 0.97),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: accent.withValues(alpha: 0.65), width: 1.2),
+                          boxShadow: [
+                            BoxShadow(color: accent.withValues(alpha: 0.24), blurRadius: 16, offset: const Offset(0, 6)),
+                            BoxShadow(color: Colors.black.withValues(alpha: 0.65), blurRadius: 14),
+                          ],
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                title,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: accent.withValues(alpha: 0.18),
+                              ),
+                              child: Icon(icon, size: 18, color: accent),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    body,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.white.withValues(alpha: 0.80),
+                                      height: 1.32,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: dismissThis,
+                              child: SizedBox(
+                                width: 38,
+                                height: 38,
+                                child: Center(
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 19,
+                                    color: Colors.white.withValues(alpha: 0.78),
+                                  ),
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                body,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.white.withValues(alpha: 0.78),
-                                  height: 1.35,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                        GestureDetector(
-                          onTap: _dismissBanner,
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: Icon(Icons.close_rounded, size: 16, color: Colors.white.withValues(alpha: 0.6)),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -376,21 +405,45 @@ class NotificationService {
         },
       );
 
-      _activeOverlay = entry;
+      _activeOverlays.add(entry);
+      hasActiveBanner.value = true;
       overlay.insert(entry);
       _dismissTimer = Timer(const Duration(seconds: 4), _dismissBanner);
-    } catch (_) {}
+    } catch (_) {
+      _dismissBanner();
+    }
   }
 
   static void dismissActiveBanner() => _dismissBanner();
 
+  static void _removeSpecificEntry(OverlayEntry entry) {
+    _activeOverlays.remove(entry);
+    try {
+      if (entry.mounted) {
+        entry.remove();
+      }
+    } catch (_) {}
+    if (_activeOverlays.isEmpty) {
+      _dismissTimer?.cancel();
+      _dismissTimer = null;
+      hasActiveBanner.value = false;
+    }
+  }
+
   static void _dismissBanner() {
     _dismissTimer?.cancel();
     _dismissTimer = null;
-    final entry = _activeOverlay;
-    _activeOverlay = null;
-    if (entry != null && entry.mounted) {
-      entry.remove();
+    if (_activeOverlays.isNotEmpty) {
+      final copy = List<OverlayEntry>.from(_activeOverlays);
+      _activeOverlays.clear();
+      for (final entry in copy) {
+        try {
+          if (entry.mounted) {
+            entry.remove();
+          }
+        } catch (_) {}
+      }
     }
+    hasActiveBanner.value = false;
   }
 }

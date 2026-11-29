@@ -310,8 +310,8 @@ class FirebaseSyncService {
         ok: false,
         statusCode: resp.statusCode,
         latencyMs: ms,
-        messageTr: 'Firebase HTTP ${resp.statusCode}: ${resp.body.isEmpty ? 'Erişim reddedildi (Kuralları veya API anahtarını kontrol edin)' : resp.body}',
-        messageEn: 'Firebase HTTP ${resp.statusCode}: ${resp.body.isEmpty ? 'Permission denied' : resp.body}',
+        messageTr: formatHttpErrorMessage(resp.statusCode, resp.body, tr: true),
+        messageEn: formatHttpErrorMessage(resp.statusCode, resp.body, tr: false),
       );
     } catch (e) {
       sw.stop();
@@ -370,8 +370,8 @@ class FirebaseSyncService {
         ok: false,
         statusCode: resp.statusCode,
         latencyMs: ms,
-        messageTr: 'Firebase okuma hatası (HTTP ${resp.statusCode}).',
-        messageEn: 'Firebase read error (HTTP ${resp.statusCode}).',
+        messageTr: formatHttpErrorMessage(resp.statusCode, resp.body, tr: true),
+        messageEn: formatHttpErrorMessage(resp.statusCode, resp.body, tr: false),
       );
     } catch (e) {
       sw.stop();
@@ -382,5 +382,29 @@ class FirebaseSyncService {
         messageEn: 'Connection error: $e',
       );
     }
+  }
+
+  /// Sanitizes multi-line Firebase HTTP JSON errors (e.g. HTTP 401 Permission denied)
+  /// into a clean single-line status string for banners & logs.
+  static String formatHttpErrorMessage(
+    int statusCode,
+    String rawBody, {
+    bool tr = true,
+  }) {
+    var detail = rawBody.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (detail.startsWith('{')) {
+      try {
+        final parsed = jsonDecode(rawBody);
+        if (parsed is Map && parsed['error'] is String) {
+          detail = (parsed['error'] as String).trim();
+        }
+      } catch (_) {}
+    }
+    if (detail.isEmpty) {
+      detail = tr
+          ? 'Erişim reddedildi (Kuralları veya API anahtarını kontrol edin)'
+          : 'Permission denied';
+    }
+    return 'Firebase HTTP $statusCode: $detail';
   }
 }
