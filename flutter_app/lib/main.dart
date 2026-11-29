@@ -840,7 +840,7 @@ class _TermostatHomeShellState extends State<TermostatHomeShell> with WidgetsBin
     final now = DateTime.now();
     if (!bypassCooldown &&
         _lastOfflineWarnAt != null &&
-        now.difference(_lastOfflineWarnAt!) < const Duration(seconds: 12)) {
+        now.difference(_lastOfflineWarnAt!) < const Duration(seconds: 5)) {
       return;
     }
     if (Overlay.maybeOf(context, rootOverlay: true) == null) return;
@@ -1057,7 +1057,6 @@ class _TermostatHomeShellState extends State<TermostatHomeShell> with WidgetsBin
     if (dir == 0) return;
     final ordered = _visual.orderedTabs;
     if (ordered.isEmpty) return;
-    NotificationService.dismissActiveBanner();
     _triggerHaptic();
     _resetIdleTimer();
     final nextVirtual = _virtualPageIndex + dir;
@@ -1066,7 +1065,6 @@ class _TermostatHomeShellState extends State<TermostatHomeShell> with WidgetsBin
       _virtualPageIndex = nextVirtual;
       _activeTab = ordered[nextReal].id;
       _activeTabCanVertScroll = false;
-      _alertsExpanded = false;
     });
     if (_pageController.hasClients) {
       _pageController.animateToPage(
@@ -1081,7 +1079,6 @@ class _TermostatHomeShellState extends State<TermostatHomeShell> with WidgetsBin
     final ordered = _visual.orderedTabs;
     final idx = ordered.indexWhere((t) => t.id == tab);
     if (idx < 0) return;
-    NotificationService.dismissActiveBanner();
     _triggerHaptic();
     _resetIdleTimer();
     final targetVirtual = ThermostatMath.nearestCircularVirtualIndex(
@@ -1093,7 +1090,6 @@ class _TermostatHomeShellState extends State<TermostatHomeShell> with WidgetsBin
       _virtualPageIndex = targetVirtual;
       _activeTab = tab;
       _activeTabCanVertScroll = false;
-      _alertsExpanded = false;
     });
     if (_pageController.hasClients) {
       _pageController.animateToPage(
@@ -1914,7 +1910,7 @@ class _TermostatHomeShellState extends State<TermostatHomeShell> with WidgetsBin
                                                    ),
                                                  ),
                                                );
-                                               if (!isEco && _activeTab != TabId.ev && meta.id != TabId.ev) {
+                                               if (!isEco) {
                                                  final sigma = (p * 6.5).clamp(0.0, 7.0);
                                                  if (sigma >= 0.25) {
                                                    content = ImageFiltered(
@@ -2109,12 +2105,8 @@ class _TermostatHomeShellState extends State<TermostatHomeShell> with WidgetsBin
                 !_aiCallOpen &&
                 !_screensaverPreview &&
                 !_showBootCeremony)
-              ValueListenableBuilder<bool>(
-                valueListenable: NotificationService.hasActiveBanner,
-                builder: (context, hasBanner, _) {
-                  if (hasBanner) {
-                    return const SizedBox.shrink();
-                  }
+              Builder(
+                builder: (context) {
                   final isExpanded = _alertsExpanded && _unreadAlerts.length > 1;
                   final stackWidget = TopAlertStack(
                     alerts: _unreadAlerts,
