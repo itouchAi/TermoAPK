@@ -219,11 +219,21 @@ class _TermostatHomeShellState extends State<TermostatHomeShell> with WidgetsBin
   Future<void> _consumeHomeWidgetPendingTarget() async {
     final pending = await HomeWidgetBridge.consumePendingTarget();
     if (pending != null && mounted && (pending - _targetTemp).abs() >= 0.05) {
+      final prevHeating = ThermostatMath.computeBoilerTelemetry(_roomTemp, _targetTemp).isHeating;
+      final prevTarget = _targetTemp;
       setState(() {
         _targetTemp = pending;
         _activePreset = ThermostatMath.findMatchingPreset(pending)?.id;
       });
       await _persist();
+      _recordBoilerTransitionEspLog(prevHeating: prevHeating, nextTargetTemp: pending);
+      _syncFirebaseBackground(pending, pushCommand: true, notifyUserOnFailure: false);
+      _evaluateBoilerAlertsAndCalls(
+        wasHeating: prevHeating,
+        nextTargetTemp: pending,
+        prevTargetTemp: prevTarget,
+        isUserChange: true,
+      );
     }
   }
 
@@ -551,6 +561,7 @@ class _TermostatHomeShellState extends State<TermostatHomeShell> with WidgetsBin
       }),
     );
     _syncHomeWidget();
+    unawaited(NotificationService.syncBackgroundMonitor());
   }
 
   void _triggerHaptic() {

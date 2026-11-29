@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
         <intent>
@@ -49,6 +51,23 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/termostat_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".TermostatBackgroundMonitorReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.example.termostat_flow.ACTION_BG_MONITOR" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".TermostatBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
         </receiver>
     </application>
 </manifest>

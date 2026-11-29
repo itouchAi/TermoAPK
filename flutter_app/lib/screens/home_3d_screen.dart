@@ -381,16 +381,24 @@ class _Home3dScreenState extends State<Home3dScreen> with SingleTickerProviderSt
 
     final viewport3d = Container(
       decoration: BoxDecoration(
-        color: palette.isLight
-            ? Colors.white.withValues(alpha: 0.65)
-            : const Color(0xFF090C14).withValues(alpha: 0.78),
+        gradient: RadialGradient(
+          center: const Alignment(-0.35, -0.45),
+          radius: 1.15,
+          colors: palette.isLight
+              ? [const Color(0xFFF8FAFC), const Color(0xFFE5ECF4), const Color(0xFFD5DFEC)]
+              : [const Color(0xFF0E2C36), const Color(0xFF081720), const Color(0xFF050811)],
+        ),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: palette.cardBorder),
+        border: Border.all(
+          color: palette.isLight
+              ? palette.cardBorder
+              : const Color(0xFF38BDF8).withValues(alpha: 0.16),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: palette.isLight ? 0.08 : 0.45),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
+            color: Colors.black.withValues(alpha: palette.isLight ? 0.10 : 0.55),
+            blurRadius: 28,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
@@ -473,7 +481,7 @@ class _Home3dScreenState extends State<Home3dScreen> with SingleTickerProviderSt
               ),
             ),
 
-            // Top-right quick camera & depth controls
+            // Top-right quick camera controls (3D & 2D only)
             Positioned(
               right: 10,
               top: 10,
@@ -482,7 +490,7 @@ class _Home3dScreenState extends State<Home3dScreen> with SingleTickerProviderSt
                 children: [
                   _MiniCamChip(
                     label: '3D',
-                    active: _pitchDeg < 72 && _wallHeightRatio > 0.6,
+                    active: _pitchDeg < 72,
                     palette: palette,
                     accent: widget.accentColor,
                     onTap: () {
@@ -492,33 +500,14 @@ class _Home3dScreenState extends State<Home3dScreen> with SingleTickerProviderSt
                   ),
                   const SizedBox(width: 4),
                   _MiniCamChip(
-                    label: tr ? 'Kesit' : 'Cut',
-                    active: _wallHeightRatio < 0.6 && _wallHeightRatio > 0.1,
-                    palette: palette,
-                    accent: widget.accentColor,
-                    onTap: () {
-                      setState(() => _wallHeightRatio = 0.35);
-                      _animateCameraTo(pitchDeg: 52.0);
-                    },
-                  ),
-                  const SizedBox(width: 4),
-                  _MiniCamChip(
                     label: '2D',
                     active: _pitchDeg >= 72,
                     palette: palette,
                     accent: widget.accentColor,
                     onTap: () {
-                      setState(() => _wallHeightRatio = 0.12);
+                      setState(() => _wallHeightRatio = 0.14);
                       _animateCameraTo(yawDeg: 0.0, pitchDeg: 85.0, zoom: 1.05, focusWorld: Offset.zero);
                     },
-                  ),
-                  const SizedBox(width: 4),
-                  _MiniCamChip(
-                    icon: Icons.center_focus_strong_rounded,
-                    active: false,
-                    palette: palette,
-                    accent: widget.accentColor,
-                    onTap: _resetCamera,
                   ),
                 ],
               ),
@@ -1601,71 +1590,61 @@ class _House3DPainter extends CustomPainter {
     required this.onPolygonsProjected,
   });
 
+  /// Luxury architectural lighting signature per room type
+  Color _roomSignatureGlowColor(HouseRoomKind kind) {
+    switch (kind) {
+      case HouseRoomKind.living:
+        return const Color(0xFFF59E0B); // Champagne Amber
+      case HouseRoomKind.kitchen:
+        return const Color(0xFF10B981); // Crisp Emerald Mint
+      case HouseRoomKind.bedroom:
+        return const Color(0xFFA78BFA); // Velvet Lavender
+      case HouseRoomKind.kids:
+        return const Color(0xFF38BDF8); // Sky Cerulean
+      case HouseRoomKind.bath:
+        return const Color(0xFF2DD4BF); // Deep Spa Aqua
+      case HouseRoomKind.study:
+        return const Color(0xFFF472B6); // Luminous Rose-Indigo
+      case HouseRoomKind.hall:
+        return const Color(0xFF94A3B8); // Platinum Slate
+    }
+  }
+
+  /// Matte architectural floor base per room type (studio walnut / brushed concrete / travertine)
   Color _roomFloorBaseColor(HouseRoomKind kind) {
     final light = palette.isLight;
     switch (kind) {
       case HouseRoomKind.living:
-        return light ? const Color(0xFFE7AD78) : const Color(0xFF5A402D);
+        return light ? const Color(0xFFE7DFD3) : const Color(0xFF1B1D26);
       case HouseRoomKind.bedroom:
-        return light ? const Color(0xFFDFB98E) : const Color(0xFF513E30);
+        return light ? const Color(0xFFE2DCD7) : const Color(0xFF181A25);
       case HouseRoomKind.kids:
-        return light ? const Color(0xFFEBD2A9) : const Color(0xFF4C4335);
+        return light ? const Color(0xFFDCE7EE) : const Color(0xFF161D29);
       case HouseRoomKind.study:
-        return light ? const Color(0xFFCBB296) : const Color(0xFF3E3630);
+        return light ? const Color(0xFFE3DCE2) : const Color(0xFF191924);
       case HouseRoomKind.kitchen:
-        return light ? const Color(0xFFE2E8F0) : const Color(0xFF283244);
+        return light ? const Color(0xFFDEE5EB) : const Color(0xFF131B24);
       case HouseRoomKind.bath:
-        return light ? const Color(0xFFCBE4EC) : const Color(0xFF1F3646);
+        return light ? const Color(0xFFD5E6EA) : const Color(0xFF111D26);
       case HouseRoomKind.hall:
-        return light ? const Color(0xFFD6CFC4) : const Color(0xFF313542);
+        return light ? const Color(0xFFDADEE4) : const Color(0xFF151923);
     }
   }
 
   Color? _thermalOverlayTint(RoomEspTelemetry tel) {
     if (!tel.online || tel.roomTempC == null) return null;
     final t = tel.roomTempC!;
-    if (t < 18.5) return const Color(0xFF38BDF8).withValues(alpha: 0.34);
-    if (t < 21.5) return const Color(0xFF10B981).withValues(alpha: 0.32);
-    if (t < 24.0) return const Color(0xFFF59E0B).withValues(alpha: 0.36);
-    return const Color(0xFFEF4444).withValues(alpha: 0.40);
+    if (t < 18.5) return const Color(0xFF38BDF8).withValues(alpha: 0.24);
+    if (t < 21.5) return const Color(0xFF10B981).withValues(alpha: 0.22);
+    if (t < 24.0) return const Color(0xFFF59E0B).withValues(alpha: 0.26);
+    return const Color(0xFFEF4444).withValues(alpha: 0.30);
   }
 
-  Color _wallInnerColor(HouseRoomKind kind) {
-    if (palette.isLight) {
-      switch (kind) {
-        case HouseRoomKind.living:
-          return const Color(0xFF2DC5AC);
-        case HouseRoomKind.kitchen:
-          return const Color(0xFFDBEAFE);
-        case HouseRoomKind.bedroom:
-          return const Color(0xFF9FB8AD);
-        case HouseRoomKind.kids:
-          return const Color(0xFFA7D8DE);
-        case HouseRoomKind.bath:
-          return const Color(0xFF7EC8D9);
-        case HouseRoomKind.study:
-          return const Color(0xFF93A8BE);
-        case HouseRoomKind.hall:
-          return const Color(0xFFC7CEDB);
-      }
-    } else {
-      switch (kind) {
-        case HouseRoomKind.living:
-          return const Color(0xFF1E6E68);
-        case HouseRoomKind.kitchen:
-          return const Color(0xFF27425D);
-        case HouseRoomKind.bedroom:
-          return const Color(0xFF2A4A4D);
-        case HouseRoomKind.kids:
-          return const Color(0xFF2B526E);
-        case HouseRoomKind.bath:
-          return const Color(0xFF1A4B5C);
-        case HouseRoomKind.study:
-          return const Color(0xFF2B3A52);
-        case HouseRoomKind.hall:
-          return const Color(0xFF2E3748);
-      }
-    }
+  /// Sleek matte architectural masonry (charcoal anthracite in dark, gallery alabaster in light)
+  Color _wallBodyColor(HouseRoomKind kind, {required bool isSelected}) {
+    final base = palette.isLight ? const Color(0xFFE2E8F0) : const Color(0xFF1E2433);
+    final sig = _roomSignatureGlowColor(kind);
+    return Color.lerp(base, sig, isSelected ? 0.14 : 0.05)!;
   }
 
   double _cutawayFactor(double frontness) => ((frontness + 0.05) / 0.28).clamp(0.0, 1.0);
@@ -1684,7 +1663,7 @@ class _House3DPainter extends CustomPainter {
 
     final span = math.max(bounds.width, bounds.height).clamp(4.0, 14.0);
     final baseScale = (math.min(size.width, size.height) * 0.68 / span) * zoom;
-    final screenCenter = Offset(size.width * 0.5, size.height * 0.50);
+    final screenCenter = Offset(size.width * 0.5, size.height * 0.52);
 
     ({Offset pt, double depth}) project(_Vec3 v) {
       final wx = v.x - centerWorld.dx - focusWorld.dx;
@@ -1708,51 +1687,11 @@ class _House3DPainter extends CustomPainter {
       );
     }
 
-    // -------------------------------------------------------------------------
-    // PASS 0: Ground radial shadow & subtle 1m architect grid
-    // -------------------------------------------------------------------------
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(screenCenter.dx, screenCenter.dy + baseScale * 0.25),
-        width: size.width * 0.78,
-        height: size.height * 0.44,
-      ),
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            Colors.black.withValues(alpha: palette.isLight ? 0.14 : 0.46),
-            Colors.transparent,
-          ],
-        ).createShader(Offset.zero & size),
-    );
-
-    final gridPaint = Paint()
-      ..color = palette.isLight
-          ? const Color(0xFF0F172A).withValues(alpha: 0.06)
-          : Colors.white.withValues(alpha: 0.045)
-      ..strokeWidth = 1.0;
-    for (double gx = 0; gx <= HouseFloorPlan.gridMaxWidth; gx += 1.0) {
-      canvas.drawLine(
-        project(_Vec3(gx, 0.0, 0.0)).pt,
-        project(_Vec3(gx, 0.0, HouseFloorPlan.gridMaxDepth)).pt,
-        gridPaint,
-      );
-    }
-    for (double gz = 0; gz <= HouseFloorPlan.gridMaxDepth; gz += 1.0) {
-      canvas.drawLine(
-        project(_Vec3(0.0, 0.0, gz)).pt,
-        project(_Vec3(HouseFloorPlan.gridMaxWidth, 0.0, gz)).pt,
-        gridPaint,
-      );
-    }
-
-    // Backface visibility booleans for axis-aligned 3D boxes
     final showNorth = -cosY > -0.06;
     final showSouth = cosY > -0.06;
     final showWest = -sinY > -0.06;
     final showEast = sinY > -0.06;
 
-    // Wall outward frontness (>0 means wall faces toward viewer -> lower cutaway curb)
     final frontN = -cosY;
     final frontS = cosY;
     final frontW = -sinY;
@@ -1764,7 +1703,83 @@ class _House3DPainter extends CustomPainter {
     final hScaleE = 1.0 - 0.85 * _cutawayFactor(frontE);
 
     // -------------------------------------------------------------------------
-    // PASS 1: Floors, Parquet/Tiles, Live Thermal Tint & Flat Rugs (Zero Z-fight)
+    // PASS 0: Studio Ambient Floor Bloom & Extruded Architectural Base Plinth
+    // -------------------------------------------------------------------------
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(screenCenter.dx, screenCenter.dy + baseScale * 0.36),
+        width: size.width * 0.86,
+        height: size.height * 0.48,
+      ),
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.black.withValues(alpha: palette.isLight ? 0.16 : 0.62),
+            Colors.black.withValues(alpha: palette.isLight ? 0.04 : 0.18),
+            Colors.transparent,
+          ],
+          stops: const [0.0, 0.58, 1.0],
+        ).createShader(Offset.zero & size),
+    );
+
+    if (!isEco) {
+      // Faint architectural studio pedestal grid (subtle, never harsh CAD lines)
+      final px0 = bounds.left - 0.24;
+      final px1 = bounds.right + 0.24;
+      final pz0 = bounds.top - 0.24;
+      final pz1 = bounds.bottom + 0.24;
+      const plinthY0 = -0.18;
+      const plinthY1 = -0.015;
+
+      final pb00 = project(_Vec3(px0, plinthY0, pz0)).pt;
+      final pb10 = project(_Vec3(px1, plinthY0, pz0)).pt;
+      final pb11 = project(_Vec3(px1, plinthY0, pz1)).pt;
+      final pb01 = project(_Vec3(px0, plinthY0, pz1)).pt;
+
+      final pt00 = project(_Vec3(px0, plinthY1, pz0)).pt;
+      final pt10 = project(_Vec3(px1, plinthY1, pz0)).pt;
+      final pt11 = project(_Vec3(px1, plinthY1, pz1)).pt;
+      final pt01 = project(_Vec3(px0, plinthY1, pz1)).pt;
+
+      final plinthSideDark = palette.isLight ? const Color(0xFF94A3B8) : const Color(0xFF0A0F18);
+      final plinthSideMid = palette.isLight ? const Color(0xFFCBD5E1) : const Color(0xFF131B29);
+      final plinthTop = palette.isLight ? const Color(0xFFEFF4F9) : const Color(0xFF101724);
+      final plinthRim = palette.isLight
+          ? Colors.white.withValues(alpha: 0.75)
+          : const Color(0xFF38BDF8).withValues(alpha: 0.22);
+
+      // Soft cast shadow under pedestal
+      canvas.drawPath(
+        Path()..addPolygon([pb00, pb10, pb11, pb01], true),
+        Paint()
+          ..color = Colors.black.withValues(alpha: palette.isLight ? 0.18 : 0.55)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
+      );
+      if (showNorth) {
+        canvas.drawPath(Path()..addPolygon([pb00, pb10, pt10, pt00], true), Paint()..color = plinthSideDark);
+      }
+      if (showEast) {
+        canvas.drawPath(Path()..addPolygon([pb10, pb11, pt11, pt10], true), Paint()..color = plinthSideDark);
+      }
+      if (showWest) {
+        canvas.drawPath(Path()..addPolygon([pb00, pb01, pt01, pt00], true), Paint()..color = plinthSideMid);
+      }
+      if (showSouth) {
+        canvas.drawPath(Path()..addPolygon([pb01, pb11, pt11, pt01], true), Paint()..color = plinthSideMid);
+      }
+      final topPath = Path()..addPolygon([pt00, pt10, pt11, pt01], true);
+      canvas.drawPath(topPath, Paint()..color = plinthTop);
+      canvas.drawPath(
+        topPath,
+        Paint()
+          ..color = plinthRim
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.1,
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // PASS 1: Luxury Room Floors, AO Wall Creases, Per-Room Glow & Heating Conduit
     // -------------------------------------------------------------------------
     final roomProjections = <({
       HouseRoom room,
@@ -1799,10 +1814,10 @@ class _House3DPainter extends CustomPainter {
     }
 
     roomProjections.sort((a, b) => a.avgFloorDepth.compareTo(b.avgFloorDepth));
-    onPolygonsProjected([
+    final hitPolys = <({String roomId, Path path, double depth})>[
       for (final rp in roomProjections)
         (roomId: rp.room.id, path: rp.floorPath, depth: rp.avgFloorDepth),
-    ]);
+    ];
 
     void drawFlatFloorQuad(
       double fx0,
@@ -1832,62 +1847,81 @@ class _House3DPainter extends CustomPainter {
 
     for (final rp in roomProjections) {
       final r = rp.room;
+      final sigCol = _roomSignatureGlowColor(r.kind);
       final x0 = r.gridX;
       final x1 = r.gridX + r.width;
       final z0 = r.gridY;
       final z1 = r.gridY + r.depth;
+      final floorCenterPt = project(_Vec3(r.centerX, 0.0, r.centerY)).pt;
+      final roomBounds = rp.floorPath.getBounds();
 
-      // Room natural floor material
+      // Room architectural matte base
       final floorBase = _roomFloorBaseColor(r.kind);
       canvas.drawPath(rp.floorPath, Paint()..color = floorBase);
 
-      // Floor surface texture in 60 FPS Ultra mode only
+      // Luminous architectural room ambience (per-room signature glow from floor!)
+      final glowAlpha = rp.isSel ? (palette.isLight ? 0.24 : 0.34) : (palette.isLight ? 0.10 : 0.16);
+      canvas.save();
+      canvas.clipPath(rp.floorPath);
+      canvas.drawCircle(
+        floorCenterPt,
+        math.max(roomBounds.width, roomBounds.height) * 0.72,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              sigCol.withValues(alpha: glowAlpha),
+              sigCol.withValues(alpha: glowAlpha * 0.25),
+              Colors.transparent,
+            ],
+            stops: const [0.0, 0.55, 1.0],
+          ).createShader(roomBounds),
+      );
+
+      // Subtle architectural floor planks/stone seams in 60 FPS Ultra mode
       if (!isEco) {
-        canvas.save();
-        canvas.clipPath(rp.floorPath);
         final isTiled = r.kind == HouseRoomKind.kitchen ||
             r.kind == HouseRoomKind.bath ||
             r.kind == HouseRoomKind.hall;
-        final grainPaint = Paint()
+        final seamPaint = Paint()
           ..color = (palette.isLight ? Colors.black : Colors.white)
-              .withValues(alpha: isTiled ? 0.09 : 0.08)
-          ..strokeWidth = 0.85;
+              .withValues(alpha: isTiled ? 0.045 : 0.035)
+          ..strokeWidth = 0.75;
         if (isTiled) {
-          const step = 0.55;
+          const step = 0.65;
           for (double gx = x0 + step; gx < x1; gx += step) {
-            canvas.drawLine(
-              project(_Vec3(gx, 0.0, z0)).pt,
-              project(_Vec3(gx, 0.0, z1)).pt,
-              grainPaint,
-            );
+            canvas.drawLine(project(_Vec3(gx, 0.0, z0)).pt, project(_Vec3(gx, 0.0, z1)).pt, seamPaint);
           }
           for (double gz = z0 + step; gz < z1; gz += step) {
-            canvas.drawLine(
-              project(_Vec3(x0, 0.0, gz)).pt,
-              project(_Vec3(x1, 0.0, gz)).pt,
-              grainPaint,
-            );
+            canvas.drawLine(project(_Vec3(x0, 0.0, gz)).pt, project(_Vec3(x1, 0.0, gz)).pt, seamPaint);
           }
         } else {
-          const plankW = 0.42;
+          const plankW = 0.48;
           for (double gz = z0 + plankW; gz < z1; gz += plankW) {
-            canvas.drawLine(
-              project(_Vec3(x0, 0.0, gz)).pt,
-              project(_Vec3(x1, 0.0, gz)).pt,
-              grainPaint,
-            );
+            canvas.drawLine(project(_Vec3(x0, 0.0, gz)).pt, project(_Vec3(x1, 0.0, gz)).pt, seamPaint);
           }
         }
-        canvas.restore();
       }
 
-      // Live ESP thermal floor tint ONLY when online
+      // Ambient Occlusion (AO) inner wall-to-floor shadow vignette so walls look physically grounded
+      if (!isEco) {
+        canvas.drawPath(
+          rp.floorPath,
+          Paint()
+            ..color = Colors.black.withValues(alpha: palette.isLight ? 0.14 : 0.48)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = math.max(8.0, baseScale * 0.22)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+        );
+      }
+
+      // Live ESP thermal overlay ONLY when online
       final heatTint = _thermalOverlayTint(rp.tel);
       if (heatTint != null) {
         canvas.drawPath(rp.floorPath, Paint()..color = heatTint);
       }
+      canvas.restore();
 
-      // Room floor rugs drawn in Pass 1 so 3D furniture cleanly sits above
+      // Sleek monochrome architectural floor rugs / inlays
       final cx = x0 + r.width * 0.5;
       final cz = z0 + r.depth * 0.5;
       final rugW = math.min(r.width * 0.52, 2.2);
@@ -1898,8 +1932,8 @@ class _House3DPainter extends CustomPainter {
           cz - rugD * 0.42,
           cx + rugW * 0.5,
           cz + rugD * 0.52,
-          palette.isLight ? const Color(0xFFE14D72) : const Color(0xFF9F2A4D),
-          stroke: Colors.white.withValues(alpha: 0.25),
+          palette.isLight ? const Color(0xFFD6CEC2) : const Color(0xFF252936),
+          stroke: sigCol.withValues(alpha: 0.45),
         );
       } else if (r.kind == HouseRoomKind.bedroom) {
         drawFlatFloorQuad(
@@ -1907,8 +1941,8 @@ class _House3DPainter extends CustomPainter {
           cz - rugD * 0.35,
           cx + rugW * 0.55,
           cz + rugD * 0.55,
-          palette.isLight ? const Color(0xFFD1D5DB) : const Color(0xFF334155),
-          stroke: Colors.white.withValues(alpha: 0.16),
+          palette.isLight ? const Color(0xFFD5D4DC) : const Color(0xFF232535),
+          stroke: sigCol.withValues(alpha: 0.38),
         );
       } else if (r.kind == HouseRoomKind.kids) {
         drawFlatFloorQuad(
@@ -1916,8 +1950,8 @@ class _House3DPainter extends CustomPainter {
           cz - rugD * 0.36,
           cx + rugW * 0.46,
           cz + rugD * 0.44,
-          palette.isLight ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
-          stroke: const Color(0xFFFDE047).withValues(alpha: 0.45),
+          palette.isLight ? const Color(0xFFCDE2EE) : const Color(0xFF1C2838),
+          stroke: sigCol.withValues(alpha: 0.42),
         );
       } else if (r.kind == HouseRoomKind.study) {
         drawFlatFloorQuad(
@@ -1925,8 +1959,8 @@ class _House3DPainter extends CustomPainter {
           cz - rugD * 0.38,
           cx + rugW * 0.48,
           cz + rugD * 0.44,
-          palette.isLight ? const Color(0xFF64748B) : const Color(0xFF1E293B),
-          stroke: Colors.white.withValues(alpha: 0.15),
+          palette.isLight ? const Color(0xFFCFD6DF) : const Color(0xFF212232),
+          stroke: sigCol.withValues(alpha: 0.36),
         );
       } else if (r.kind == HouseRoomKind.bath) {
         drawFlatFloorQuad(
@@ -1934,36 +1968,96 @@ class _House3DPainter extends CustomPainter {
           cz,
           cx + rugW * 0.34,
           cz + rugD * 0.45,
-          palette.isLight ? const Color(0xFFF8FAFC) : const Color(0xFF475569),
+          palette.isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1D303B),
+          stroke: sigCol.withValues(alpha: 0.32),
         );
       } else if (r.kind == HouseRoomKind.hall) {
-        final rw = math.min(r.width * 0.58, 1.3);
-        final rd = math.min(r.depth * 0.68, 2.4);
+        final rw = math.min(r.width * 0.54, 1.25);
+        final rd = math.min(r.depth * 0.68, 2.3);
         drawFlatFloorQuad(
           cx - rw * 0.5,
           cz - rd * 0.5,
           cx + rw * 0.5,
           cz + rd * 0.5,
-          palette.isLight ? const Color(0xFFB45309) : const Color(0xFF78350F),
-          stroke: const Color(0xFFFDE68A).withValues(alpha: 0.32),
+          palette.isLight ? const Color(0xFFCFD4DC) : const Color(0xFF1D2330),
+          stroke: sigCol.withValues(alpha: 0.30),
         );
       }
 
-      // Floor selection rim
+      // Luminous perimeter highlight on selected room
       canvas.drawPath(
         rp.floorPath,
         Paint()
-          ..color = rp.isSel ? accentColor : palette.cardBorder.withValues(alpha: 0.6)
+          ..color = rp.isSel
+              ? sigCol.withValues(alpha: 0.92)
+              : (palette.isLight ? Colors.black.withValues(alpha: 0.08) : Colors.white.withValues(alpha: 0.07))
           ..style = PaintingStyle.stroke
-          ..strokeWidth = rp.isSel ? 2.2 : 0.9,
+          ..strokeWidth = rp.isSel ? 2.2 : 0.85,
+      );
+      if (rp.isSel && !isEco) {
+        canvas.drawPath(
+          rp.floorPath,
+          Paint()
+            ..color = sigCol.withValues(alpha: 0.42)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 5.5
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+        );
+      }
+    }
+
+    // 1B. Glowing Hydronic Boiler-to-Room Conduit Line (Reference Signature Neon Pipe)
+    if (plan.rooms.length >= 2) {
+      final hubRoom = plan.rooms.firstWhere(
+        (r) => r.isBoilerHub,
+        orElse: () => plan.rooms.first,
+      );
+      final conduitColor = boiler.isHeating
+          ? const Color(0xFF34D399)
+          : (palette.isLight ? const Color(0xFF0EA5E9) : const Color(0xFF22D3EE));
+      final conduitAlpha = boiler.isHeating ? 0.92 : 0.42;
+
+      final conduitPath = Path();
+      final hubStart = project(_Vec3(hubRoom.gridX + 0.38, 0.02, hubRoom.gridY + 0.34)).pt;
+      for (final r in plan.rooms) {
+        if (r.id == hubRoom.id) continue;
+        final rx = r.centerX;
+        final rz = r.centerY;
+        final elbowPt = project(_Vec3(rx, 0.02, hubRoom.centerY)).pt;
+        final roomPt = project(_Vec3(rx, 0.02, rz)).pt;
+        conduitPath.moveTo(hubStart.dx, hubStart.dy);
+        conduitPath.lineTo(elbowPt.dx, elbowPt.dy);
+        conduitPath.lineTo(roomPt.dx, roomPt.dy);
+      }
+
+      if (!isEco) {
+        canvas.drawPath(
+          conduitPath,
+          Paint()
+            ..color = conduitColor.withValues(alpha: conduitAlpha * 0.48)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 5.2
+            ..strokeJoin = StrokeJoin.round
+            ..strokeCap = StrokeCap.round
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.5),
+        );
+      }
+      canvas.drawPath(
+        conduitPath,
+        Paint()
+          ..color = conduitColor.withValues(alpha: conduitAlpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = isEco ? 1.4 : 1.9
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round,
       );
     }
 
     // -------------------------------------------------------------------------
-    // PASS 2: 3D Extruded Cutaway Walls, Windows, Boiler Hub, Radiators & Diorama Furniture
+    // PASS 2: Matte Architectural Walls, Glass Partitions, Radiators & Monochrome Furniture
     // -------------------------------------------------------------------------
     final quads = <_ProjectedQuad>[];
-    final wallH = 1.26 * wallHeightRatio;
+    final wallH = 1.24 * wallHeightRatio;
 
     void addQuadRaw(
       List<({Offset pt, double depth})> pts,
@@ -1987,7 +2081,6 @@ class _House3DPainter extends CustomPainter {
       );
     }
 
-    // Backface-culled 3D box builder with isometric directional shading
     void addBox3D({
       required double x0,
       required double y0,
@@ -2014,10 +2107,10 @@ class _House3DPainter extends CustomPainter {
       final t11 = project(_Vec3(x1, y1, z1));
       final t01 = project(_Vec3(x0, y1, z1));
 
-      final shadedTop = topColor ?? Color.lerp(color, Colors.white, 0.22)!;
-      final shadedLit = Color.lerp(color, Colors.white, 0.06)!;
+      final shadedTop = topColor ?? Color.lerp(color, Colors.white, 0.24)!;
+      final shadedLit = Color.lerp(color, Colors.white, 0.07)!;
       final shadedMid = color;
-      final shadedDark = Color.lerp(color, Colors.black, 0.24)!;
+      final shadedDark = Color.lerp(color, Colors.black, 0.28)!;
 
       if (drawTop) {
         addQuadRaw(
@@ -2042,7 +2135,6 @@ class _House3DPainter extends CustomPainter {
       }
     }
 
-    // Wall-mounted flat panel (for windows, framed art, mirrors, wall clocks, TV screen)
     void addNorthWallDecor({
       required double cx,
       required double cy,
@@ -2111,39 +2203,52 @@ class _House3DPainter extends CustomPainter {
       addQuadRaw([a, b, c, e], fill, stroke: stroke, strokeWidth: 0.7, depthBias: depthBias);
     }
 
+    /// Sculpted monochrome architectural tree / indoor planter (inspired by gallery courtyard)
     void addPottedPlant({
       required double px,
       required double pz,
       double radius = 0.16,
       double height = 0.68,
+      Color accent = const Color(0xFF10B981),
     }) {
       addBox3D(
-        x0: px - radius * 0.72,
+        x0: px - radius * 0.75,
         y0: 0.0,
-        z0: pz - radius * 0.72,
-        x1: px + radius * 0.72,
-        y1: height * 0.24,
-        z1: pz + radius * 0.72,
-        color: const Color(0xFFB4654A),
+        z0: pz - radius * 0.75,
+        x1: px + radius * 0.75,
+        y1: height * 0.22,
+        z1: pz + radius * 0.75,
+        color: palette.isLight ? const Color(0xFF94A3B8) : const Color(0xFF334155),
+        topColor: palette.isLight ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
       );
       addBox3D(
-        x0: px - radius,
-        y0: height * 0.24,
-        z0: pz - radius,
-        x1: px + radius,
-        y1: height * 0.62,
-        z1: pz + radius,
-        color: const Color(0xFF65B741),
-        depthBias: 0.015,
+        x0: px - radius * 0.24,
+        y0: height * 0.22,
+        z0: pz - radius * 0.24,
+        x1: px + radius * 0.24,
+        y1: height * 0.45,
+        z1: pz + radius * 0.24,
+        color: const Color(0xFF475569),
+        depthBias: 0.01,
       );
       addBox3D(
-        x0: px - radius * 0.65,
-        y0: height * 0.62,
-        z0: pz - radius * 0.65,
-        x1: px + radius * 0.65,
+        x0: px - radius * 0.95,
+        y0: height * 0.45,
+        z0: pz - radius * 0.95,
+        x1: px + radius * 0.95,
+        y1: height * 0.76,
+        z1: pz + radius * 0.95,
+        color: Color.lerp(const Color(0xFF475569), accent, 0.32)!,
+        depthBias: 0.018,
+      );
+      addBox3D(
+        x0: px - radius * 0.58,
+        y0: height * 0.76,
+        z0: pz - radius * 0.58,
+        x1: px + radius * 0.58,
         y1: height,
-        z1: pz + radius * 0.65,
-        color: const Color(0xFF84CC16),
+        z1: pz + radius * 0.58,
+        color: Color.lerp(const Color(0xFF64748B), accent, 0.42)!,
         depthBias: 0.025,
       );
     }
@@ -2157,15 +2262,16 @@ class _House3DPainter extends CustomPainter {
       final z0 = r.gridY;
       final z1 = r.gridY + r.depth;
 
-      final innerWallCol = _wallInnerColor(r.kind);
+      final sigCol = _roomSignatureGlowColor(r.kind);
+      final innerWallCol = _wallBodyColor(r.kind, isSelected: isSel);
       final capWallCol = palette.isLight
-          ? Color.lerp(innerWallCol, Colors.white, 0.58)!
-          : Color.lerp(innerWallCol, const Color(0xFF94A3B8), 0.35)!;
+          ? Color.lerp(Colors.white, sigCol, isSel ? 0.22 : 0.06)!
+          : Color.lerp(const Color(0xFF39445A), sigCol, isSel ? 0.36 : 0.14)!;
       final wallBorderCol = isSel
-          ? accentColor.withValues(alpha: 0.75)
-          : Colors.white.withValues(alpha: palette.isLight ? 0.30 : 0.12);
+          ? sigCol.withValues(alpha: 0.85)
+          : (palette.isLight ? Colors.white.withValues(alpha: 0.55) : Colors.white.withValues(alpha: 0.14));
 
-      // 2A. Cutaway Walls
+      // 2A. Matte Architectural Cutaway Walls + Luminous Glass Partitions
       if (wallH > 0.05) {
         final wN = wallH * hScaleN;
         final wS = wallH * hScaleS;
@@ -2173,13 +2279,12 @@ class _House3DPainter extends CustomPainter {
         final wE = wallH * hScaleE;
 
         if (isEco) {
-          // Low-poly ECO mode: single translucent wall planes without thickness caps
           void addSimpleWall(double ax, double az, double bx, double bz, double h, double shade, double bias) {
             final p0 = project(_Vec3(ax, 0.0, az));
             final p1 = project(_Vec3(bx, 0.0, bz));
             final t1 = project(_Vec3(bx, h, bz));
             final t0 = project(_Vec3(ax, h, az));
-            final col = Color.lerp(innerWallCol, Colors.black, shade)!.withValues(alpha: isSel ? 0.62 : 0.45);
+            final col = Color.lerp(innerWallCol, sigCol, isSel ? 0.28 : 0.10)!.withValues(alpha: isSel ? 0.68 : 0.50);
             addQuadRaw([p0, p1, t1, t0], col, stroke: wallBorderCol, strokeWidth: isSel ? 1.3 : 0.8, depthBias: bias);
           }
 
@@ -2188,8 +2293,7 @@ class _House3DPainter extends CustomPainter {
           addSimpleWall(x1, z1, x0, z1, wS, 0.14, frontS > 0 ? 0.02 : -0.04);
           addSimpleWall(x0, z1, x0, z0, wW, 0.26, frontW > 0 ? 0.02 : -0.04);
         } else {
-          // 60 FPS Ultra mode: thick extruded cutaway architectural walls with top caps
-          const wt = 0.095;
+          const wt = 0.105;
           addBox3D(
             x0: x0,
             y0: 0.0,
@@ -2200,7 +2304,7 @@ class _House3DPainter extends CustomPainter {
             color: innerWallCol,
             topColor: capWallCol,
             stroke: wallBorderCol,
-            strokeWidth: 0.7,
+            strokeWidth: 0.72,
             depthBias: frontN > 0 ? 0.025 : -0.045,
           );
           addBox3D(
@@ -2213,7 +2317,7 @@ class _House3DPainter extends CustomPainter {
             color: innerWallCol,
             topColor: capWallCol,
             stroke: wallBorderCol,
-            strokeWidth: 0.7,
+            strokeWidth: 0.72,
             depthBias: frontS > 0 ? 0.025 : -0.045,
           );
           addBox3D(
@@ -2226,7 +2330,7 @@ class _House3DPainter extends CustomPainter {
             color: innerWallCol,
             topColor: capWallCol,
             stroke: wallBorderCol,
-            strokeWidth: 0.7,
+            strokeWidth: 0.72,
             depthBias: frontW > 0 ? 0.025 : -0.045,
           );
           addBox3D(
@@ -2239,157 +2343,170 @@ class _House3DPainter extends CustomPainter {
             color: innerWallCol,
             topColor: capWallCol,
             stroke: wallBorderCol,
-            strokeWidth: 0.7,
+            strokeWidth: 0.72,
             depthBias: frontE > 0 ? 0.025 : -0.045,
           );
 
-          // 2B. Back-wall Windows, Clock & Wall Art on tall rear walls (Ultra 60 FPS)
-          final skyCol = palette.isLight ? const Color(0xFF93C5FD) : const Color(0xFF2B4170);
-          final frameCol = palette.isLight ? const Color(0xFFFEF3C7) : const Color(0xFF475569);
+          // Luminous inner wall glow wash rising from the floor on tall back walls
+          final wallGlowCol = sigCol.withValues(alpha: isSel ? 0.28 : 0.14);
+          if (hScaleN > 0.55 && r.width >= 1.6) {
+            addNorthWallDecor(
+              cx: x0 + r.width * 0.5,
+              cy: wN * 0.26,
+              zPlane: z0 + wt + 0.008,
+              w: r.width - wt * 2.2,
+              h: wN * 0.48,
+              fill: wallGlowCol,
+              depthBias: -0.032,
+            );
+          }
+          if (hScaleE > 0.55 && r.depth >= 1.6) {
+            addEastWallDecor(
+              xPlane: x1 - wt - 0.008,
+              cy: wE * 0.26,
+              cz: z0 + r.depth * 0.5,
+              d: r.depth - wt * 2.2,
+              h: wE * 0.48,
+              fill: wallGlowCol,
+              depthBias: -0.032,
+            );
+          }
+          if (hScaleW > 0.55 && r.depth >= 1.6) {
+            addWestWallDecor(
+              xPlane: x0 + wt + 0.008,
+              cy: wW * 0.26,
+              cz: z0 + r.depth * 0.5,
+              d: r.depth - wt * 2.2,
+              h: wW * 0.48,
+              fill: wallGlowCol,
+              depthBias: -0.032,
+            );
+          }
+
+          // Translucent architectural glass pane accent on front/cutaway side
+          final glassCol = sigCol.withValues(alpha: isSel ? 0.26 : 0.14);
+          final glassRim = Colors.white.withValues(alpha: isSel ? 0.65 : 0.38);
+          if (frontS > 0.1 && r.width >= 2.2 && wallH > 0.5) {
+            addSouthWallDecor(
+              cx: x0 + r.width * 0.5,
+              cy: wS + 0.22 * wallHeightRatio,
+              zPlane: z1 - wt * 0.5,
+              w: math.min(r.width * 0.52, 1.9),
+              h: 0.42 * wallHeightRatio,
+              fill: glassCol,
+              stroke: glassRim,
+              depthBias: 0.032,
+            );
+          } else if (frontE > 0.1 && r.depth >= 2.2 && wallH > 0.5) {
+            addEastWallDecor(
+              xPlane: x1 - wt * 0.5,
+              cy: wE + 0.22 * wallHeightRatio,
+              cz: z0 + r.depth * 0.5,
+              d: math.min(r.depth * 0.52, 1.9),
+              h: 0.42 * wallHeightRatio,
+              fill: glassCol,
+              stroke: glassRim,
+              depthBias: 0.032,
+            );
+          }
+
+          // 2B. Architectural Clerestory Windows & Gallery Frames on tall rear walls
+          final glassWindowCol = palette.isLight
+              ? const Color(0xFFBAE6FD).withValues(alpha: 0.72)
+              : Color.lerp(const Color(0xFF1E3A5F), sigCol, 0.25)!.withValues(alpha: 0.85);
+          final frameCol = palette.isLight ? const Color(0xFFF8FAFC) : const Color(0xFF334155);
 
           if (r.kind != HouseRoomKind.hall && r.kind != HouseRoomKind.bath) {
             if (hScaleN > 0.65 && wallH > 0.75 && r.width >= 2.2) {
               final wx = x0 + r.width * 0.5;
-              final winW = math.min(r.width * 0.42, 1.25);
+              final winW = math.min(r.width * 0.42, 1.35);
               addNorthWallDecor(
                 cx: wx,
-                cy: wN * 0.58,
+                cy: wN * 0.60,
                 zPlane: z0 + wt + 0.01,
-                w: winW + 0.08,
-                h: wN * 0.44 + 0.08,
+                w: winW + 0.06,
+                h: wN * 0.40 + 0.06,
                 fill: frameCol,
-                depthBias: -0.03,
+                depthBias: -0.028,
               );
               addNorthWallDecor(
                 cx: wx,
-                cy: wN * 0.58,
+                cy: wN * 0.60,
                 zPlane: z0 + wt + 0.018,
                 w: winW,
-                h: wN * 0.44,
-                fill: skyCol,
-                depthBias: -0.022,
+                h: wN * 0.40,
+                fill: glassWindowCol,
+                stroke: Colors.white.withValues(alpha: 0.45),
+                depthBias: -0.020,
               );
-              // Mini sill planter boxes on window ledge
-              if (r.kind == HouseRoomKind.living || r.kind == HouseRoomKind.kitchen) {
-                addBox3D(
-                  x0: wx - 0.16,
-                  y0: wN * 0.34,
-                  z0: z0 + wt,
-                  x1: wx - 0.04,
-                  y1: wN * 0.44,
-                  z1: z0 + wt + 0.09,
-                  color: const Color(0xFF65B741),
-                  depthBias: -0.015,
-                );
-                addBox3D(
-                  x0: wx + 0.06,
-                  y0: wN * 0.34,
-                  z0: z0 + wt,
-                  x1: wx + 0.18,
-                  y1: wN * 0.43,
-                  z1: z0 + wt + 0.09,
-                  color: const Color(0xFF84CC16),
-                  depthBias: -0.015,
-                );
-              }
             } else if (hScaleS > 0.65 && wallH > 0.75 && r.width >= 2.2) {
               final wx = x0 + r.width * 0.5;
-              final winW = math.min(r.width * 0.42, 1.25);
+              final winW = math.min(r.width * 0.42, 1.35);
               addSouthWallDecor(
                 cx: wx,
-                cy: wS * 0.58,
+                cy: wS * 0.60,
                 zPlane: z1 - wt - 0.01,
-                w: winW + 0.08,
-                h: wS * 0.44 + 0.08,
+                w: winW + 0.06,
+                h: wS * 0.40 + 0.06,
                 fill: frameCol,
-                depthBias: -0.03,
+                depthBias: -0.028,
               );
               addSouthWallDecor(
                 cx: wx,
-                cy: wS * 0.58,
+                cy: wS * 0.60,
                 zPlane: z1 - wt - 0.018,
                 w: winW,
-                h: wS * 0.44,
-                fill: skyCol,
-                depthBias: -0.022,
+                h: wS * 0.40,
+                fill: glassWindowCol,
+                stroke: Colors.white.withValues(alpha: 0.45),
+                depthBias: -0.020,
               );
             }
           }
 
-          // Wall art & round clock on tall East or West back wall
+          // Gallery framed artwork on East / West walls
           if (r.kind == HouseRoomKind.living || r.kind == HouseRoomKind.study || r.kind == HouseRoomKind.bedroom) {
             if (hScaleE > 0.65 && wallH > 0.75 && r.depth >= 2.2) {
               addEastWallDecor(
-                xPlane: x1 - wt - 0.01,
-                cy: wE * 0.65,
-                cz: z0 + r.depth * 0.34,
-                d: 0.34,
-                h: 0.38,
-                fill: const Color(0xFF3B82F6),
-                stroke: Colors.white,
-                depthBias: -0.025,
+                xPlane: x1 - wt - 0.012,
+                cy: wE * 0.64,
+                cz: z0 + r.depth * 0.36,
+                d: 0.36,
+                h: 0.40,
+                fill: palette.isLight ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
+                stroke: sigCol.withValues(alpha: 0.8),
+                depthBias: -0.024,
               );
-              addEastWallDecor(
-                xPlane: x1 - wt - 0.015,
-                cy: wE * 0.65,
-                cz: z0 + r.depth * 0.34,
-                d: 0.22,
-                h: 0.26,
-                fill: const Color(0xFFFDF2F8),
-                depthBias: -0.018,
-              );
-              if (r.kind == HouseRoomKind.living || r.kind == HouseRoomKind.study) {
-                addEastWallDecor(
-                  xPlane: x1 - wt - 0.012,
-                  cy: wE * 0.66,
-                  cz: z0 + r.depth * 0.66,
-                  d: 0.22,
-                  h: 0.22,
-                  fill: Colors.white,
-                  stroke: const Color(0xFF334155),
-                  depthBias: -0.02,
-                );
-              }
             } else if (hScaleW > 0.65 && wallH > 0.75 && r.depth >= 2.2) {
               addWestWallDecor(
-                xPlane: x0 + wt + 0.01,
-                cy: wW * 0.65,
-                cz: z0 + r.depth * 0.34,
-                d: 0.34,
-                h: 0.38,
-                fill: const Color(0xFF3B82F6),
-                stroke: Colors.white,
-                depthBias: -0.025,
-              );
-              addWestWallDecor(
-                xPlane: x0 + wt + 0.015,
-                cy: wW * 0.65,
-                cz: z0 + r.depth * 0.34,
-                d: 0.22,
-                h: 0.26,
-                fill: const Color(0xFFFDF2F8),
-                depthBias: -0.018,
+                xPlane: x0 + wt + 0.012,
+                cy: wW * 0.64,
+                cz: z0 + r.depth * 0.36,
+                d: 0.36,
+                h: 0.40,
+                fill: palette.isLight ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
+                stroke: sigCol.withValues(alpha: 0.8),
+                depthBias: -0.024,
               );
             }
           }
 
-          // Kitchen upper wall cabinets on tall North/East wall
-          if (r.kind == HouseRoomKind.kitchen && wallH > 0.75) {
-            if (hScaleN > 0.55) {
-              addBox3D(
-                x0: x0 + 0.14,
-                y0: wN * 0.56,
-                z0: z0 + wt,
-                x1: x0 + math.min(r.width * 0.52, 2.0),
-                y1: wN * 0.90,
-                z1: z0 + wt + 0.24,
-                color: palette.isLight ? const Color(0xFFF8FAFC) : const Color(0xFF475569),
-                depthBias: -0.01,
-              );
-            }
+          // Kitchen sleek upper wall cabinets
+          if (r.kind == HouseRoomKind.kitchen && wallH > 0.75 && hScaleN > 0.55) {
+            addBox3D(
+              x0: x0 + 0.14,
+              y0: wN * 0.56,
+              z0: z0 + wt,
+              x1: x0 + math.min(r.width * 0.52, 2.0),
+              y1: wN * 0.90,
+              z1: z0 + wt + 0.24,
+              color: palette.isLight ? const Color(0xFFF1F5F9) : const Color(0xFF283347),
+              topColor: palette.isLight ? Colors.white : const Color(0xFF3B4861),
+              depthBias: -0.01,
+            );
           }
 
-          // Bathroom vanity mirror on tall North/East wall
+          // Bathroom backlit vanity mirror
           if (r.kind == HouseRoomKind.bath && wallH > 0.75) {
             if (hScaleE > 0.55) {
               addEastWallDecor(
@@ -2398,7 +2515,7 @@ class _House3DPainter extends CustomPainter {
                 cz: z0 + r.depth * 0.35,
                 d: 0.44,
                 h: 0.40,
-                fill: const Color(0xFFBAE6FD),
+                fill: const Color(0xFF99F6E4).withValues(alpha: 0.75),
                 stroke: Colors.white,
                 depthBias: -0.02,
               );
@@ -2409,7 +2526,7 @@ class _House3DPainter extends CustomPainter {
                 zPlane: z0 + wt + 0.012,
                 w: 0.44,
                 h: 0.40,
-                fill: const Color(0xFFBAE6FD),
+                fill: const Color(0xFF99F6E4).withValues(alpha: 0.75),
                 stroke: Colors.white,
                 depthBias: -0.02,
               );
@@ -2418,7 +2535,7 @@ class _House3DPainter extends CustomPainter {
         }
       }
 
-      // 2C. 3D Combi Boiler Hub Cabinet inside boiler hub room
+      // 2C. Sleek Combi Boiler Hub Unit inside boiler hub room
       if (r.isBoilerHub) {
         final bx = x0 + 0.20;
         final bz = z0 + 0.20;
@@ -2430,8 +2547,9 @@ class _House3DPainter extends CustomPainter {
           x1: bx + 0.36,
           y1: boilerTop,
           z1: bz + 0.24,
-          color: palette.isLight ? const Color(0xFFF8FAFC) : const Color(0xFFE2E8F0),
-          stroke: const Color(0xFFF59E0B),
+          color: palette.isLight ? const Color(0xFFF8FAFC) : const Color(0xFFCBD5E1),
+          topColor: Colors.white,
+          stroke: boiler.isHeating ? const Color(0xFFF59E0B) : const Color(0xFF38BDF8),
           strokeWidth: 1.0,
           depthBias: 0.03,
         );
@@ -2449,12 +2567,12 @@ class _House3DPainter extends CustomPainter {
         }
       }
 
-      // 2D. 3D Radiators along walls
+      // 2D. Architectural Panel Radiators along walls
       for (final rad in r.radiators) {
         final isHot = tel.online && tel.radiatorTempC != null && tel.radiatorTempC! >= 35.0;
         final radColor = isHot
             ? const Color(0xFFF59E0B)
-            : (palette.isLight ? const Color(0xFFE2E8F0) : const Color(0xFF94A3B8));
+            : (palette.isLight ? const Color(0xFFCBD5E1) : const Color(0xFF64748B));
         late double rx0, rx1, rz0, rz1;
         switch (rad.wallSide) {
           case RadiatorWallSide.north:
@@ -2462,7 +2580,7 @@ class _House3DPainter extends CustomPainter {
               final cx = x0 + r.width * rad.offsetRatio;
               rx0 = cx - 0.36;
               rx1 = cx + 0.36;
-              rz0 = z0 + 0.11;
+              rz0 = z0 + 0.12;
               rz1 = z0 + 0.23;
             }
             break;
@@ -2472,13 +2590,13 @@ class _House3DPainter extends CustomPainter {
               rx0 = cx - 0.36;
               rx1 = cx + 0.36;
               rz0 = z1 - 0.23;
-              rz1 = z1 - 0.11;
+              rz1 = z1 - 0.12;
             }
             break;
           case RadiatorWallSide.west:
             {
               final cz = z0 + r.depth * rad.offsetRatio;
-              rx0 = x0 + 0.11;
+              rx0 = x0 + 0.12;
               rx1 = x0 + 0.23;
               rz0 = cz - 0.36;
               rz1 = cz + 0.36;
@@ -2488,28 +2606,28 @@ class _House3DPainter extends CustomPainter {
             {
               final cz = z0 + r.depth * rad.offsetRatio;
               rx0 = x1 - 0.23;
-              rx1 = x1 - 0.11;
+              rx1 = x1 - 0.12;
               rz0 = cz - 0.36;
               rz1 = cz + 0.36;
             }
             break;
         }
-        final topY = 0.07 + 0.38 * math.max(0.25, wallHeightRatio);
+        final topY = 0.07 + 0.36 * math.max(0.25, wallHeightRatio);
         addBox3D(
-          x0: rx0.clamp(x0 + 0.10, x1 - 0.22),
+          x0: rx0.clamp(x0 + 0.11, x1 - 0.22),
           y0: 0.07,
-          z0: rz0.clamp(z0 + 0.10, z1 - 0.22),
-          x1: rx1.clamp(x0 + 0.22, x1 - 0.10),
+          z0: rz0.clamp(z0 + 0.11, z1 - 0.22),
+          x1: rx1.clamp(x0 + 0.22, x1 - 0.11),
           y1: topY,
-          z1: rz1.clamp(z0 + 0.22, z1 - 0.10),
+          z1: rz1.clamp(z0 + 0.22, z1 - 0.11),
           color: radColor,
-          stroke: isHot ? const Color(0xFFFDE68A) : Colors.white.withValues(alpha: 0.45),
+          stroke: isHot ? const Color(0xFFFDE68A) : Colors.white.withValues(alpha: 0.35),
           strokeWidth: 0.85,
           depthBias: 0.04,
         );
       }
 
-      // 2E. Room-Kind Isometric Diorama Furniture (Full 60 FPS detail vs ECO low-poly)
+      // 2E. Sleek Monochrome Studio Architectural Furniture (High Contrast vs Room Glow)
       const margin = 0.24;
       final fx0 = x0 + margin;
       final fx1 = x1 - margin;
@@ -2520,113 +2638,85 @@ class _House3DPainter extends CustomPainter {
       final fcx = (fx0 + fx1) * 0.5;
       final fcz = (fz0 + fz1) * 0.5;
 
+      final studioStone = palette.isLight ? const Color(0xFFF1F5F9) : const Color(0xFFB8C4D4);
+      final studioSlate = palette.isLight ? const Color(0xFF475569) : const Color(0xFF2B3445);
+      final studioWalnut = palette.isLight ? const Color(0xFFB08968) : const Color(0xFF4B3D33);
+
       switch (r.kind) {
         case HouseRoomKind.living:
           {
-            // Sofa near right-back quadrant
             final sofaW = math.min(fw * 0.44, 1.45);
             final sofaD = math.min(fd * 0.30, 0.72);
             final sx1 = fx1 - 0.06;
             final sx0 = sx1 - sofaW;
             final sz0 = fz0 + 0.12;
             final sz1 = sz0 + sofaD;
-            final sofaCol = palette.isLight ? const Color(0xFFFDF5E6) : const Color(0xFFCBD5E1);
 
             if (isEco) {
-              addBox3D(x0: sx0, y0: 0.04, z0: sz0, x1: sx1, y1: 0.42, z1: sz1, color: sofaCol);
+              addBox3D(x0: sx0, y0: 0.04, z0: sz0, x1: sx1, y1: 0.42, z1: sz1, color: studioStone);
             } else {
-              // Base seat + armrests + tall backrest + teal throw pillow
-              addBox3D(x0: sx0, y0: 0.08, z0: sz0, x1: sx1, y1: 0.28, z1: sz1, color: sofaCol);
+              addBox3D(x0: sx0, y0: 0.08, z0: sz0, x1: sx1, y1: 0.28, z1: sz1, color: studioStone);
               addBox3D(
                 x0: sx0,
                 y0: 0.28,
                 z0: sz0,
                 x1: sx1,
-                y1: 0.58,
-                z1: sz0 + sofaD * 0.26,
-                color: Color.lerp(sofaCol, Colors.white, 0.25)!,
+                y1: 0.56,
+                z1: sz0 + sofaD * 0.25,
+                color: Color.lerp(studioStone, Colors.white, 0.22)!,
                 depthBias: 0.012,
               );
+              addBox3D(x0: sx0, y0: 0.24, z0: sz0 + sofaD * 0.25, x1: sx0 + 0.14, y1: 0.39, z1: sz1, color: studioStone, depthBias: 0.015);
+              addBox3D(x0: sx1 - 0.14, y0: 0.24, z0: sz0 + sofaD * 0.25, x1: sx1, y1: 0.39, z1: sz1, color: studioStone, depthBias: 0.015);
+              // Accent lumbar cushion matching room glow
               addBox3D(
-                x0: sx0,
-                y0: 0.24,
-                z0: sz0 + sofaD * 0.26,
-                x1: sx0 + 0.14,
-                y1: 0.40,
-                z1: sz1,
-                color: sofaCol,
-                depthBias: 0.015,
-              );
-              addBox3D(
-                x0: sx1 - 0.14,
-                y0: 0.24,
-                z0: sz0 + sofaD * 0.26,
-                x1: sx1,
-                y1: 0.40,
-                z1: sz1,
-                color: sofaCol,
-                depthBias: 0.015,
-              );
-              // Teal throw pillow
-              addBox3D(
-                x0: sx0 + 0.18,
+                x0: sx0 + 0.20,
                 y0: 0.28,
-                z0: sz0 + sofaD * 0.28,
-                x1: sx0 + 0.44,
+                z0: sz0 + sofaD * 0.30,
+                x1: sx0 + 0.46,
                 y1: 0.39,
                 z1: sz0 + sofaD * 0.62,
-                color: const Color(0xFF14B8A6),
+                color: sigCol,
                 depthBias: 0.03,
               );
             }
 
-            // Coffee table in center
+            // Smoked-glass coffee table
             final tblW = math.min(fw * 0.30, 0.85);
             final tblD = math.min(fd * 0.24, 0.62);
             final tx0 = fcx - tblW * 0.5;
             final tx1 = fcx + tblW * 0.5;
             final tz0 = fcz - tblD * 0.45;
             final tz1 = fcz + tblD * 0.55;
-            final oakCol = const Color(0xFFE0A976);
             if (isEco) {
-              addBox3D(x0: tx0, y0: 0.04, z0: tz0, x1: tx1, y1: 0.26, z1: tz1, color: oakCol);
+              addBox3D(x0: tx0, y0: 0.04, z0: tz0, x1: tx1, y1: 0.26, z1: tz1, color: studioWalnut);
             } else {
-              addBox3D(x0: tx0 + 0.04, y0: 0.0, z0: tz0 + 0.04, x1: tx0 + 0.10, y1: 0.22, z1: tz0 + 0.10, color: const Color(0xFF334155));
-              addBox3D(x0: tx1 - 0.10, y0: 0.0, z0: tz0 + 0.04, x1: tx1 - 0.04, y1: 0.22, z1: tz0 + 0.10, color: const Color(0xFF334155));
-              addBox3D(x0: tx0 + 0.04, y0: 0.0, z0: tz1 - 0.10, x1: tx0 + 0.10, y1: 0.22, z1: tz1 - 0.04, color: const Color(0xFF334155));
-              addBox3D(x0: tx1 - 0.10, y0: 0.0, z0: tz1 - 0.10, x1: tx1 - 0.04, y1: 0.22, z1: tz1 - 0.04, color: const Color(0xFF334155));
-              addBox3D(x0: tx0, y0: 0.22, z0: tz0, x1: tx1, y1: 0.27, z1: tz1, color: oakCol, depthBias: 0.015);
-              // Hardcover book & white coffee mug on table
+              addBox3D(x0: tx0 + 0.04, y0: 0.0, z0: tz0 + 0.04, x1: tx0 + 0.09, y1: 0.22, z1: tz0 + 0.09, color: const Color(0xFF1E293B));
+              addBox3D(x0: tx1 - 0.09, y0: 0.0, z0: tz0 + 0.04, x1: tx1 - 0.04, y1: 0.22, z1: tz0 + 0.09, color: const Color(0xFF1E293B));
+              addBox3D(x0: tx0 + 0.04, y0: 0.0, z0: tz1 - 0.09, x1: tx0 + 0.09, y1: 0.22, z1: tz1 - 0.04, color: const Color(0xFF1E293B));
+              addBox3D(x0: tx1 - 0.09, y0: 0.0, z0: tz1 - 0.09, x1: tx1 - 0.04, y1: 0.22, z1: tz1 - 0.04, color: const Color(0xFF1E293B));
               addBox3D(
-                x0: tx0 + tblW * 0.45,
-                y0: 0.27,
-                z0: tz0 + tblD * 0.35,
-                x1: tx0 + tblW * 0.78,
-                y1: 0.33,
-                z1: tz0 + tblD * 0.70,
-                color: const Color(0xFF2563EB),
-                depthBias: 0.032,
-              );
-              addBox3D(
-                x0: tx0 + tblW * 0.16,
-                y0: 0.27,
-                z0: tz0 + tblD * 0.22,
-                x1: tx0 + tblW * 0.29,
-                y1: 0.36,
-                z1: tz0 + tblD * 0.35,
-                color: Colors.white,
-                depthBias: 0.035,
+                x0: tx0,
+                y0: 0.22,
+                z0: tz0,
+                x1: tx1,
+                y1: 0.27,
+                z1: tz1,
+                color: studioSlate,
+                topColor: const Color(0xFF64748B).withValues(alpha: 0.85),
+                stroke: Colors.white.withValues(alpha: 0.35),
+                depthBias: 0.015,
               );
             }
 
-            // TV Stand + Flatscreen TV opposite sofa
+            // Minimalist TV credenza + OLED panel
             final tvW = math.min(fw * 0.38, 1.10);
             final tvD = math.min(fd * 0.18, 0.38);
             final mx0 = fx0 + 0.08;
             final mx1 = mx0 + tvW;
             final mz1 = fz1 - 0.08;
             final mz0 = mz1 - tvD;
-            addBox3D(x0: mx0, y0: 0.04, z0: mz0, x1: mx1, y1: 0.28, z1: mz1, color: sofaCol);
+            addBox3D(x0: mx0, y0: 0.04, z0: mz0, x1: mx1, y1: 0.28, z1: mz1, color: studioSlate, topColor: studioStone);
             if (!isEco) {
               addBox3D(
                 x0: mx0 + tvW * 0.10,
@@ -2635,21 +2725,20 @@ class _House3DPainter extends CustomPainter {
                 x1: mx1 - tvW * 0.10,
                 y1: 0.74,
                 z1: mz0 + tvD * 0.56,
-                color: const Color(0xFF1E293B),
-                stroke: const Color(0xFF475569),
+                color: const Color(0xFF0F172A),
+                stroke: sigCol.withValues(alpha: 0.45),
                 depthBias: 0.025,
               );
-              addPottedPlant(px: fx0 + 0.28, pz: fz0 + 0.28, radius: math.min(0.15, fw * 0.09), height: 0.72);
+              addPottedPlant(px: fx0 + 0.28, pz: fz0 + 0.28, radius: math.min(0.15, fw * 0.09), height: 0.74, accent: sigCol);
             }
           }
           break;
-
         case HouseRoomKind.kitchen:
           {
             final cntD = math.min(fd * 0.34, 0.68);
             final cntW = math.min(fw * 0.72, 2.30);
-            final cntCol = palette.isLight ? const Color(0xFFF1F5F9) : const Color(0xFF334155);
-            final stoneCol = palette.isLight ? const Color(0xFFCBD5E1) : const Color(0xFF64748B);
+            final cntBody = palette.isLight ? const Color(0xFFE2E8F0) : const Color(0xFF1F2735);
+            final stoneTop = palette.isLight ? Colors.white : const Color(0xFF64748B);
             addBox3D(
               x0: fx0 + 0.05,
               y0: 0.0,
@@ -2657,10 +2746,11 @@ class _House3DPainter extends CustomPainter {
               x1: fx0 + 0.05 + cntW,
               y1: 0.56,
               z1: fz0 + 0.05 + cntD,
-              color: cntCol,
-              topColor: stoneCol,
+              color: cntBody,
+              topColor: stoneTop,
+              stroke: Colors.white.withValues(alpha: 0.16),
             );
-            // Fridge in right-back corner
+            // Brushed steel column fridge
             final frW = math.min(fw * 0.24, 0.64);
             addBox3D(
               x0: fx1 - frW - 0.04,
@@ -2669,9 +2759,10 @@ class _House3DPainter extends CustomPainter {
               x1: fx1 - 0.04,
               y1: 1.05,
               z1: fz0 + 0.05 + math.min(fd * 0.32, 0.64),
-              color: palette.isLight ? const Color(0xFFCBD5E1) : const Color(0xFF94A3B8),
+              color: palette.isLight ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+              topColor: studioStone,
             );
-            // Dining table
+            // Studio island / dining table
             final dtW = math.min(fw * 0.44, 1.10);
             final dtD = math.min(fd * 0.30, 0.74);
             addBox3D(
@@ -2681,10 +2772,12 @@ class _House3DPainter extends CustomPainter {
               x1: fcx + dtW * 0.45,
               y1: 0.40,
               z1: fz1 - 0.14,
-              color: const Color(0xFFD99B66),
+              color: studioSlate,
+              topColor: studioStone,
+              stroke: sigCol.withValues(alpha: 0.28),
             );
             if (!isEco) {
-              // Cooktop plate + sink basin + 2 dining chairs
+              // Induction glass cooktop + stainless sink + bar chairs
               addBox3D(
                 x0: fx0 + 0.22,
                 y0: 0.56,
@@ -2692,7 +2785,8 @@ class _House3DPainter extends CustomPainter {
                 x1: fx0 + 0.22 + math.min(0.48, cntW * 0.32),
                 y1: 0.59,
                 z1: fz0 + 0.14 + cntD * 0.62,
-                color: const Color(0xFF0F172A),
+                color: const Color(0xFF0B1120),
+                stroke: sigCol.withValues(alpha: 0.55),
                 depthBias: 0.02,
               );
               addBox3D(
@@ -2702,10 +2796,10 @@ class _House3DPainter extends CustomPainter {
                 x1: fx0 + 0.22 + cntW * 0.68,
                 y1: 0.585,
                 z1: fz0 + 0.16 + cntD * 0.56,
-                color: const Color(0xFF38BDF8),
+                color: const Color(0xFF94A3B8),
                 depthBias: 0.02,
               );
-              // Two chairs
+              // Minimalist dining chairs
               addBox3D(
                 x0: fcx - dtW * 0.62,
                 y0: 0.0,
@@ -2713,7 +2807,7 @@ class _House3DPainter extends CustomPainter {
                 x1: fcx - dtW * 0.48,
                 y1: 0.30,
                 z1: fz1 - dtD * 0.32 - 0.14,
-                color: const Color(0xFF475569),
+                color: studioWalnut,
               );
               addBox3D(
                 x0: fcx + dtW * 0.48,
@@ -2722,7 +2816,7 @@ class _House3DPainter extends CustomPainter {
                 x1: fcx + dtW * 0.62,
                 y1: 0.30,
                 z1: fz1 - dtD * 0.32 - 0.14,
-                color: const Color(0xFF475569),
+                color: studioWalnut,
               );
             }
           }
@@ -2745,22 +2839,41 @@ class _House3DPainter extends CustomPainter {
                 x1: bx1,
                 y1: 0.34,
                 z1: bz1,
-                color: const Color(0xFF2D6A74),
-                topColor: const Color(0xFFF8FAFC),
+                color: studioSlate,
+                topColor: studioStone,
               );
             } else {
-              // Wood frame + headboard + crisp mattress + folded duvet + 2 pillows
-              addBox3D(x0: bx0, y0: 0.04, z0: bz0, x1: bx1, y1: 0.24, z1: bz1, color: const Color(0xFF8B5E3C));
-              addBox3D(x0: bx0, y0: 0.24, z0: bz0, x1: bx1, y1: 0.66, z1: bz0 + 0.10, color: const Color(0xFF6B4423), depthBias: 0.01);
-              addBox3D(x0: bx0 + 0.04, y0: 0.24, z0: bz0 + 0.10, x1: bx1 - 0.04, y1: 0.34, z1: bz1 - 0.04, color: const Color(0xFFF8FAFC), depthBias: 0.015);
+              // Architectural platform frame + upholstered headboard + crisp linen + accent throw
+              addBox3D(x0: bx0, y0: 0.04, z0: bz0, x1: bx1, y1: 0.24, z1: bz1, color: studioWalnut);
+              addBox3D(
+                x0: bx0 - 0.06,
+                y0: 0.24,
+                z0: bz0,
+                x1: bx1 + 0.06,
+                y1: 0.68,
+                z1: bz0 + 0.10,
+                color: studioSlate,
+                stroke: sigCol.withValues(alpha: 0.28),
+                depthBias: 0.01,
+              );
+              addBox3D(
+                x0: bx0 + 0.04,
+                y0: 0.24,
+                z0: bz0 + 0.10,
+                x1: bx1 - 0.04,
+                y1: 0.34,
+                z1: bz1 - 0.04,
+                color: palette.isLight ? Colors.white : const Color(0xFFE2E8F0),
+                depthBias: 0.015,
+              );
               addBox3D(
                 x0: bx0 + 0.03,
                 y0: 0.30,
-                z0: bz0 + bedD * 0.36,
+                z0: bz0 + bedD * 0.38,
                 x1: bx1 - 0.03,
                 y1: 0.38,
                 z1: bz1 - 0.03,
-                color: const Color(0xFF2D6A74),
+                color: Color.lerp(studioSlate, sigCol, 0.38)!,
                 depthBias: 0.025,
               );
               // Pillows
@@ -2784,15 +2897,33 @@ class _House3DPainter extends CustomPainter {
                 color: Colors.white,
                 depthBias: 0.035,
               );
-              // Nightstands + glowing bedside lamps if width allows
+              // Minimalist nightstands + ambient glow lamps
               if (fw > 2.0) {
-                addBox3D(x0: bx0 - 0.36, y0: 0.0, z0: bz0 + 0.06, x1: bx0 - 0.08, y1: 0.32, z1: bz0 + 0.34, color: const Color(0xFF8B5E3C));
-                addBox3D(x0: bx0 - 0.28, y0: 0.32, z0: bz0 + 0.14, x1: bx0 - 0.16, y1: 0.48, z1: bz0 + 0.26, color: const Color(0xFFFDE68A), depthBias: 0.025);
-                addBox3D(x0: bx1 + 0.08, y0: 0.0, z0: bz0 + 0.06, x1: bx1 + 0.36, y1: 0.32, z1: bz0 + 0.34, color: const Color(0xFF8B5E3C));
-                addBox3D(x0: bx1 + 0.16, y0: 0.32, z0: bz0 + 0.14, x1: bx1 + 0.28, y1: 0.48, z1: bz0 + 0.26, color: const Color(0xFFFDE68A), depthBias: 0.025);
+                addBox3D(x0: bx0 - 0.36, y0: 0.0, z0: bz0 + 0.06, x1: bx0 - 0.08, y1: 0.32, z1: bz0 + 0.34, color: studioWalnut);
+                addBox3D(
+                  x0: bx0 - 0.28,
+                  y0: 0.32,
+                  z0: bz0 + 0.14,
+                  x1: bx0 - 0.16,
+                  y1: 0.48,
+                  z1: bz0 + 0.26,
+                  color: Color.lerp(Colors.white, sigCol, 0.45)!,
+                  depthBias: 0.025,
+                );
+                addBox3D(x0: bx1 + 0.08, y0: 0.0, z0: bz0 + 0.06, x1: bx1 + 0.36, y1: 0.32, z1: bz0 + 0.34, color: studioWalnut);
+                addBox3D(
+                  x0: bx1 + 0.16,
+                  y0: 0.32,
+                  z0: bz0 + 0.14,
+                  x1: bx1 + 0.28,
+                  y1: 0.48,
+                  z1: bz0 + 0.26,
+                  color: Color.lerp(Colors.white, sigCol, 0.45)!,
+                  depthBias: 0.025,
+                );
               }
             }
-            // Wardrobe
+            // Smoked glass & matte wardrobe
             addBox3D(
               x0: fx0 + 0.05,
               y0: 0.0,
@@ -2800,7 +2931,8 @@ class _House3DPainter extends CustomPainter {
               x1: fx0 + math.min(fw * 0.22, 0.52),
               y1: 0.96,
               z1: fz1 - 0.05,
-              color: palette.isLight ? const Color(0xFFE2E8F0) : const Color(0xFF475569),
+              color: studioSlate,
+              topColor: studioStone,
             );
           }
           break;
@@ -2816,10 +2948,10 @@ class _House3DPainter extends CustomPainter {
               x1: fx0 + 0.08 + kBedW,
               y1: 0.32,
               z1: fz0 + 0.12 + kBedD,
-              color: const Color(0xFFF59E0B),
-              topColor: const Color(0xFFFEF3C7),
+              color: Color.lerp(studioSlate, sigCol, 0.35)!,
+              topColor: studioStone,
             );
-            // Kids study desk
+            // Floating cantilevered study desk
             final dW = math.min(fw * 0.40, 0.96);
             final dD = math.min(fd * 0.24, 0.48);
             addBox3D(
@@ -2829,10 +2961,11 @@ class _House3DPainter extends CustomPainter {
               x1: fx1 - 0.06,
               y1: 0.42,
               z1: fz0 + 0.12 + dD,
-              color: const Color(0xFFE0A976),
+              color: studioWalnut,
+              topColor: studioStone,
             );
             if (!isEco) {
-              // Pillow + colorful toy cubes
+              // Crisp pillow + architectural ottoman cubes
               addBox3D(
                 x0: fx0 + 0.16,
                 y0: 0.32,
@@ -2850,7 +2983,7 @@ class _House3DPainter extends CustomPainter {
                 x1: fx1 - 0.20,
                 y1: 0.22,
                 z1: fz1 - 0.18,
-                color: const Color(0xFFEC4899),
+                color: Color.lerp(studioStone, sigCol, 0.42)!,
               );
               addBox3D(
                 x0: fx1 - 0.64,
@@ -2859,7 +2992,7 @@ class _House3DPainter extends CustomPainter {
                 x1: fx1 - 0.44,
                 y1: 0.18,
                 z1: fz1 - 0.18,
-                color: const Color(0xFF38BDF8),
+                color: studioSlate,
               );
             }
           }
@@ -2867,7 +3000,7 @@ class _House3DPainter extends CustomPainter {
 
         case HouseRoomKind.bath:
           {
-            // Corner shower tray
+            // Architectural stone shower tray
             final shW = math.min(fw * 0.44, 0.92);
             final shD = math.min(fd * 0.44, 0.92);
             addBox3D(
@@ -2877,10 +3010,10 @@ class _House3DPainter extends CustomPainter {
               x1: fx0 + 0.04 + shW,
               y1: 0.09,
               z1: fz0 + 0.04 + shD,
-              color: const Color(0xFFF8FAFC),
+              color: studioStone,
             );
             if (!isEco) {
-              // Translucent glass shower enclosure
+              // Frameless glass walk-in shower partition
               addBox3D(
                 x0: fx0 + 0.04 + shW - 0.03,
                 y0: 0.09,
@@ -2888,24 +3021,24 @@ class _House3DPainter extends CustomPainter {
                 x1: fx0 + 0.04 + shW,
                 y1: 0.96,
                 z1: fz0 + 0.04 + shD,
-                color: const Color(0xFF67E8F9).withValues(alpha: 0.28),
+                color: sigCol.withValues(alpha: 0.26),
                 stroke: Colors.white.withValues(alpha: 0.55),
                 depthBias: 0.02,
               );
             }
-            // Vanity + sink
+            // Floating marble vanity + vessel sink
             final vW = math.min(fw * 0.36, 0.72);
             addBox3D(
               x0: fx1 - vW - 0.06,
-              y0: 0.06,
+              y0: 0.08,
               z0: fz0 + 0.08,
               x1: fx1 - 0.06,
               y1: 0.48,
               z1: fz0 + 0.08 + math.min(fd * 0.26, 0.44),
-              color: palette.isLight ? const Color(0xFF0F766E) : const Color(0xFF1E293B),
+              color: studioSlate,
               topColor: Colors.white,
             );
-            // Ceramic toilet
+            // Minimalist ceramic WC
             addBox3D(
               x0: fx1 - 0.42,
               y0: 0.0,
@@ -2913,7 +3046,7 @@ class _House3DPainter extends CustomPainter {
               x1: fx1 - 0.10,
               y1: 0.28,
               z1: fz1 - 0.14,
-              color: const Color(0xFFF8FAFC),
+              color: studioStone,
             );
             if (!isEco) {
               addBox3D(
@@ -2932,7 +3065,7 @@ class _House3DPainter extends CustomPainter {
 
         case HouseRoomKind.study:
           {
-            // Desk + monitor + chair + bookcase
+            // Executive desk + ultrawide display + lounge chair + studio shelving
             final dW = math.min(fw * 0.56, 1.35);
             final dD = math.min(fd * 0.30, 0.62);
             final dx0 = fcx - dW * 0.5;
@@ -2946,9 +3079,10 @@ class _House3DPainter extends CustomPainter {
               x1: dx1,
               y1: 0.46,
               z1: dz1,
-              color: const Color(0xFF92400E),
+              color: studioWalnut,
+              topColor: studioSlate,
             );
-            // Ergonomic chair
+            // Ergonomic task chair
             addBox3D(
               x0: fcx - 0.20,
               y0: 0.14,
@@ -2956,9 +3090,10 @@ class _House3DPainter extends CustomPainter {
               x1: fcx + 0.20,
               y1: 0.36,
               z1: dz1 + 0.44,
-              color: const Color(0xFF1E293B),
+              color: studioSlate,
+              topColor: studioStone,
             );
-            // Bookcase
+            // Architectural bookcase
             addBox3D(
               x0: fx1 - math.min(fw * 0.24, 0.42),
               y0: 0.0,
@@ -2966,19 +3101,20 @@ class _House3DPainter extends CustomPainter {
               x1: fx1 - 0.04,
               y1: 0.98,
               z1: fz0 + 0.14 + math.min(fd * 0.46, 1.05),
-              color: const Color(0xFF78350F),
+              color: studioSlate,
+              topColor: studioWalnut,
             );
             if (!isEco) {
-              // Monitor screen + keyboard + desk mug + potted plant
+              // Ultrawide studio monitor with signature room rim + sculpted planter
               addBox3D(
-                x0: fcx - 0.28,
+                x0: fcx - 0.30,
                 y0: 0.48,
                 z0: dz0 + 0.10,
-                x1: fcx + 0.28,
+                x1: fcx + 0.30,
                 y1: 0.80,
                 z1: dz0 + 0.18,
                 color: const Color(0xFF0F172A),
-                stroke: const Color(0xFF38BDF8),
+                stroke: sigCol.withValues(alpha: 0.65),
                 depthBias: 0.03,
               );
               addBox3D(
@@ -2988,26 +3124,33 @@ class _House3DPainter extends CustomPainter {
                 x1: dx1 - 0.10,
                 y1: 0.54,
                 z1: dz0 + 0.34,
-                color: Colors.white,
+                color: studioStone,
                 depthBias: 0.035,
               );
-              addPottedPlant(px: fx0 + 0.22, pz: fz1 - 0.22, radius: math.min(0.14, fw * 0.08), height: 0.64);
+              addPottedPlant(
+                px: fx0 + 0.22,
+                pz: fz1 - 0.22,
+                radius: math.min(0.14, fw * 0.08),
+                height: 0.66,
+                accent: sigCol,
+              );
             }
           }
           break;
 
         case HouseRoomKind.hall:
           {
-            // Entryway coat/shoe console + bench
+            // Minimalist foyer credenza + upholstered bench
             final cW = math.min(fw * 0.42, 0.95);
             addBox3D(
               x0: fx0 + 0.06,
               y0: 0.0,
               z0: fz0 + 0.08,
               x1: fx0 + 0.06 + cW,
-              y1: 0.88,
+              y1: 0.86,
               z1: fz0 + 0.08 + math.min(fd * 0.22, 0.38),
-              color: palette.isLight ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+              color: studioSlate,
+              topColor: studioStone,
             );
             addBox3D(
               x0: fx1 - math.min(fw * 0.36, 0.78) - 0.06,
@@ -3016,7 +3159,8 @@ class _House3DPainter extends CustomPainter {
               x1: fx1 - 0.06,
               y1: 0.28,
               z1: fz1 - 0.06,
-              color: const Color(0xFFD97706),
+              color: studioWalnut,
+              topColor: studioStone,
             );
           }
           break;
@@ -3042,23 +3186,29 @@ class _House3DPainter extends CustomPainter {
     }
 
     // -------------------------------------------------------------------------
-    // PASS 3: Top-Level Boiler Hub Badge, ESP32 Beacon & Room Telemetry Labels
+    // PASS 3: Elevated Floating 3D Room Pins, Boiler Hub Beacon & Telemetry
     // -------------------------------------------------------------------------
     for (final r in plan.rooms) {
       final tel = telemetries[r.id] ?? const RoomEspTelemetry.offline('');
       final isSel = r.id == selectedRoomId;
-      final center = project(_Vec3(r.centerX, 0.22, r.centerY)).pt;
+      final sigCol = _roomSignatureGlowColor(r.kind);
 
       if (r.isBoilerHub) {
         final bp = project(_Vec3(r.gridX + 0.38, 0.92, r.gridY + 0.34)).pt;
+        final hubCol = boiler.isHeating ? const Color(0xFFF97316) : const Color(0xFFF59E0B);
+        if (!isEco && boiler.isHeating) {
+          canvas.drawCircle(
+            bp,
+            11.0,
+            Paint()
+              ..color = hubCol.withValues(alpha: 0.45)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+          );
+        }
+        canvas.drawCircle(bp, 6.2, Paint()..color = hubCol);
         canvas.drawCircle(
           bp,
-          6.5,
-          Paint()..color = boiler.isHeating ? const Color(0xFFF97316) : const Color(0xFFF59E0B),
-        );
-        canvas.drawCircle(
-          bp,
-          6.5,
+          6.2,
           Paint()
             ..color = Colors.white
             ..style = PaintingStyle.stroke
@@ -3069,17 +3219,50 @@ class _House3DPainter extends CustomPainter {
       if (r.espNodeId.trim().isNotEmpty) {
         final ep = project(_Vec3(r.gridX + r.width - 0.34, 0.34, r.gridY + 0.34)).pt;
         final beaconCol = tel.online ? const Color(0xFF10B981) : const Color(0xFF94A3B8);
-        canvas.drawCircle(ep, 4.5, Paint()..color = beaconCol);
-        if (tel.online) {
+        canvas.drawCircle(ep, 4.2, Paint()..color = beaconCol);
+        if (tel.online && !isEco) {
           canvas.drawCircle(
             ep,
             9.0,
             Paint()
-              ..color = beaconCol.withValues(alpha: 0.35)
+              ..color = beaconCol.withValues(alpha: 0.38)
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1.3,
           );
         }
+      }
+
+      // Elevated 3D teardrop pin above room center
+      final isTopDown = pitchDeg >= 72;
+      final pinBase = project(_Vec3(r.centerX, 0.02, r.centerY)).pt;
+      final pinElevation = isTopDown ? 0.32 : (wallH * 0.78 + 0.46);
+      final pinProj = project(_Vec3(r.centerX, pinElevation, r.centerY));
+      final pinAnchor = pinProj.pt;
+
+      // Soft contact shadow on floor under pin
+      if (!isTopDown && !isEco) {
+        canvas.drawOval(
+          Rect.fromCenter(center: pinBase, width: 16, height: 8),
+          Paint()
+            ..color = Colors.black.withValues(alpha: palette.isLight ? 0.22 : 0.55)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+        );
+      }
+
+      // Luminous vertical anchor stem from floor up to floating pin tip
+      if (!isTopDown) {
+        canvas.drawLine(
+          pinBase,
+          pinAnchor,
+          Paint()
+            ..color = sigCol.withValues(alpha: isSel ? 0.85 : 0.42)
+            ..strokeWidth = isSel ? 1.5 : 1.1,
+        );
+        canvas.drawCircle(
+          pinBase,
+          isSel ? 3.2 : 2.3,
+          Paint()..color = sigCol.withValues(alpha: isSel ? 0.95 : 0.65),
+        );
       }
 
       final tempBadge = tel.roomTempC != null ? '${tel.roomTempC!.toStringAsFixed(1)}°' : '--';
@@ -3087,52 +3270,111 @@ class _House3DPainter extends CustomPainter {
         text: TextSpan(
           children: [
             TextSpan(
-              text: '${r.name}\n',
+              text: '${r.name} ',
               style: TextStyle(
-                fontSize: isSel ? 11.0 : 9.8,
+                fontSize: isSel ? 10.6 : 9.6,
                 fontWeight: FontWeight.w700,
+                letterSpacing: 0.1,
                 color: palette.textPrimary,
               ),
             ),
             TextSpan(
               text: tempBadge,
               style: TextStyle(
-                fontSize: isSel ? 12.0 : 10.5,
+                fontSize: isSel ? 11.2 : 10.0,
                 fontWeight: FontWeight.w800,
-                color: tel.roomTempC != null ? accentColor : palette.textSecondary,
+                color: tel.roomTempC != null ? sigCol : palette.textSecondary,
               ),
             ),
           ],
         ),
-        textAlign: TextAlign.center,
+        maxLines: 1,
         textDirection: TextDirection.ltr,
-      )..layout(maxWidth: 96);
+      )..layout(maxWidth: 118);
 
-      final pillRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: center,
-          width: tp.width + 12,
-          height: tp.height + 6,
-        ),
-        const Radius.circular(8),
+      const podSize = 18.0;
+      const padH = 7.0;
+      const gap = 5.0;
+      final pillW = padH + podSize + gap + tp.width + 8.0;
+      final pillH = math.max(25.0, tp.height + 10.0);
+      final pointerH = isTopDown ? 0.0 : 5.5;
+      final cardCenter = Offset(
+        pinAnchor.dx,
+        pinAnchor.dy - pointerH - pillH * 0.5,
       );
-      canvas.drawRRect(
-        pillRect,
-        Paint()
-          ..color = (palette.isLight ? Colors.white : const Color(0xFF0A0D16))
-              .withValues(alpha: isSel ? 0.90 : 0.72),
-      );
-      if (isSel) {
+      final rect = Rect.fromCenter(center: cardCenter, width: pillW, height: pillH);
+      final pinRect = RRect.fromRectAndRadius(rect, const Radius.circular(13));
+
+      // Teardrop shadow + selected glow
+      if (!isEco) {
         canvas.drawRRect(
-          pillRect,
+          pinRect.shift(const Offset(0, 3)),
           Paint()
-            ..color = accentColor.withValues(alpha: 0.75)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.2,
+            ..color = (isSel ? sigCol : Colors.black).withValues(alpha: isSel ? 0.36 : 0.34)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, isSel ? 8 : 5),
         );
       }
-      tp.paint(canvas, Offset(center.dx - tp.width / 2, center.dy - tp.height / 2));
+
+      // Frosted obsidian / porcelain pin capsule + bottom teardrop pointer
+      final badgeBg = (palette.isLight ? Colors.white : const Color(0xFF0C1320))
+          .withValues(alpha: isSel ? 0.96 : 0.86);
+      final badgePath = Path()..addRRect(pinRect);
+      if (!isTopDown) {
+        badgePath
+          ..moveTo(pinAnchor.dx - 4.5, rect.bottom - 1.0)
+          ..lineTo(pinAnchor.dx, pinAnchor.dy)
+          ..lineTo(pinAnchor.dx + 4.5, rect.bottom - 1.0)
+          ..close();
+      }
+      canvas.drawPath(badgePath, Paint()..color = badgeBg);
+      canvas.drawPath(
+        badgePath,
+        Paint()
+          ..color = sigCol.withValues(alpha: isSel ? 0.92 : 0.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = isSel ? 1.45 : 0.95,
+      );
+
+      // Glowing room-signature circular icon pod inside pin
+      final podCenter = Offset(rect.left + padH + podSize * 0.5, rect.center.dy);
+      canvas.drawCircle(
+        podCenter,
+        podSize * 0.5,
+        Paint()..color = sigCol.withValues(alpha: isSel ? 1.0 : 0.88),
+      );
+      final iconData = HouseRoom.kindIcon(r.kind);
+      final iconTp = TextPainter(
+        text: TextSpan(
+          text: String.fromCharCode(iconData.codePoint),
+          style: TextStyle(
+            fontSize: 10.5,
+            fontFamily: iconData.fontFamily,
+            package: iconData.fontPackage,
+            color: const Color(0xFF081018),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      iconTp.paint(
+        canvas,
+        Offset(podCenter.dx - iconTp.width / 2, podCenter.dy - iconTp.height / 2),
+      );
+
+      // Room name + live temp readout
+      tp.paint(
+        canvas,
+        Offset(podCenter.dx + podSize * 0.5 + gap, rect.center.dy - tp.height / 2),
+      );
+
+      // Allow tapping floating pin badges directly to select the room
+      hitPolys.add((
+        roomId: r.id,
+        path: badgePath,
+        depth: pinProj.depth + 4.0,
+      ));
     }
+
+    onPolygonsProjected(hitPolys);
   }
 
   @override

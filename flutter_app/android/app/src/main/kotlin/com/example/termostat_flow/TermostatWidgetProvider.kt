@@ -122,7 +122,7 @@ class TermostatWidgetProvider : AppWidgetProvider() {
                 .put("rooms", defaults)
         }
 
-        private fun saveTargetChange(context: Context, nextTemp: Double) {
+        private fun saveTargetChange(context: Context, nextTemp: Double): Double {
             val snapped = snapTemp(nextTemp)
             val preset = presetForTemp(snapped)
             val widgetPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -159,6 +159,55 @@ class TermostatWidgetProvider : AppWidgetProvider() {
                 } catch (_: Exception) {
                 }
             }
+            return snapped
+        }
+
+        private fun notifyWidgetTargetChange(context: Context, snapped: Double, langCode: String) {
+            val cfg = TermostatBackgroundMonitorReceiver.loadConfig(context)
+            if (!cfg.anyAlertEnabled) return
+
+            val isEn = langCode == "en" || cfg.lang == "en"
+            val preset = presetForTemp(snapped)
+            val tempStr = String.format(Locale.US, "%.1f°C", snapped)
+            val modeName = when (preset) {
+                "gece" -> if (isEn) "Night" else "Gece"
+                "eko" -> if (isEn) "Eco" else "Eko"
+                "konfor" -> if (isEn) "Comfort" else "Konfor"
+                "boost" -> "Boost"
+                else -> ""
+            }
+
+            val isHighTarget = snapped >= 26.0
+            val severity = if (isHighTarget) "warning" else "info"
+            val title = if (isHighTarget) {
+                if (isEn) "⚠️ High Target · $tempStr" else "⚠️ Yüksek Hedef · $tempStr"
+            } else if (modeName.isNotEmpty()) {
+                if (isEn) "🔥 Thermostat · $modeName ($tempStr)" else "🔥 Termostat · $modeName ($tempStr)"
+            } else {
+                if (isEn) "🔥 Thermostat Updated · $tempStr" else "🔥 Termostat Güncellendi · $tempStr"
+            }
+
+            val body = if (isHighTarget) {
+                if (isEn) {
+                    "Target raised to $tempStr from Home Widget. Consider lowering when warm."
+                } else {
+                    "Widget üzerinden hedef sıcaklık $tempStr seviyesine çıkarıldı."
+                }
+            } else {
+                if (isEn) {
+                    "Target temperature set to $tempStr via Home Widget."
+                } else {
+                    "Hedef sıcaklık widget üzerinden $tempStr olarak ayarlandı."
+                }
+            }
+
+            TermostatNotifier.showNotification(
+                context = context,
+                title = title,
+                body = body,
+                severity = severity,
+                notificationId = TermostatNotifier.ID_WIDGET_UPDATE
+            )
         }
 
         private fun buildActionPendingIntent(context: Context, cmd: String, requestCode: Int): PendingIntent {
@@ -306,17 +355,19 @@ class TermostatWidgetProvider : AppWidgetProvider() {
             val cmd = intent.getStringExtra(EXTRA_CMD) ?: return
             val payload = loadPayload(context)
             val currentTarget = payload.optDouble("targetTemp", 22.5)
+            val langCode = payload.optString("lang", "tr")
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val rooms = payload.optJSONArray("rooms") ?: JSONArray()
             val roomCount = rooms.length()
 
+            var updatedTarget: Double? = null
             when (cmd) {
-                CMD_TEMP_DOWN -> saveTargetChange(context, currentTarget - 0.5)
-                CMD_TEMP_UP -> saveTargetChange(context, currentTarget + 0.5)
-                CMD_PRESET_GECE -> saveTargetChange(context, 18.5)
-                CMD_PRESET_EKO -> saveTargetChange(context, 20.0)
-                CMD_PRESET_KONFOR -> saveTargetChange(context, 22.5)
-                CMD_PRESET_BOOST -> saveTargetChange(context, 25.0)
+                CMD_TEMP_DOWN -> updatedTarget = saveTargetChange(context, currentTarget - 0.5)
+                CMD_TEMP_UP -> updatedTarget = saveTargetChange(context, currentTarget + 0.5)
+                CMD_PRESET_GECE -> updatedTarget = saveTargetChange(context, 18.5)
+                CMD_PRESET_EKO -> updatedTarget = saveTargetChange(context, 20.0)
+                CMD_PRESET_KONFOR -> updatedTarget = saveTargetChange(context, 22.5)
+                CMD_PRESET_BOOST -> updatedTarget = saveTargetChange(context, 25.0)
                 CMD_ROOM_PREV -> {
                     if (roomCount > 0) {
                         val cur = prefs.getInt(KEY_ROOM_INDEX, 0)
@@ -333,6 +384,25 @@ class TermostatWidgetProvider : AppWidgetProvider() {
                 }
             }
             refreshAllWidgets(context)
+
+            if (updatedTarget != null) {
+                val snapped = updatedTarget
+                if (abs(snapped - currentTarget) >= 0.05 || cmd.startsWith("preset_")) {
+                    notifyWidgetTargetChange(context, snapped, langCode)
+                }
+                TermostatBackgroundMonitorReceiver.syncScheduleFromPrefs(context)
+
+                val pending = goAsync()
+                val appCtx = context.applicationContext
+                Thread {
+                    try {
+                        TermostatBackgroundMonitorReceiver.pushTargetToFirebaseSync(appCtx, snapped)
+                    } catch (_: Exception) {
+                    } finally {
+                        pending.finish()
+                    }
+                }.start()
+            }
         }
     }
 }

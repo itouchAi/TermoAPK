@@ -825,6 +825,7 @@ class _SystemSettingsModalState extends State<_SystemSettingsModal> {
       _sendingTestNotification = true;
       _notificationStatus = null;
     });
+    await NotificationService.requestNativePermission();
     final res = await NotificationService.dispatchNotification(
       context: context,
       lang: _lang,
@@ -1914,7 +1915,9 @@ class _SystemSettingsModalState extends State<_SystemSettingsModal> {
               activeColor: const Color(0xFFF59E0B),
               onTap: () {
                 _hapticTap();
-                setState(() => _draft = _draft.copyWith(notifications3hEnabled: !_draft.notifications3hEnabled));
+                final nextVal = !_draft.notifications3hEnabled;
+                if (nextVal) NotificationService.requestNativePermission();
+                setState(() => _draft = _draft.copyWith(notifications3hEnabled: nextVal));
               },
             ),
             const SizedBox(height: 6),
@@ -1926,9 +1929,11 @@ class _SystemSettingsModalState extends State<_SystemSettingsModal> {
               activeColor: const Color(0xFFFB923C),
               onTap: () {
                 _hapticTap();
+                final nextVal = !_draft.boilerEventNotificationsEnabled;
+                if (nextVal) NotificationService.requestNativePermission();
                 setState(
                   () => _draft = _draft.copyWith(
-                    boilerEventNotificationsEnabled: !_draft.boilerEventNotificationsEnabled,
+                    boilerEventNotificationsEnabled: nextVal,
                   ),
                 );
               },
@@ -1961,7 +1966,9 @@ class _SystemSettingsModalState extends State<_SystemSettingsModal> {
               activeColor: const Color(0xFFEF4444),
               onTap: () {
                 _hapticTap();
-                setState(() => _draft = _draft.copyWith(emergencyBoilerAlerts: !_draft.emergencyBoilerAlerts));
+                final nextVal = !_draft.emergencyBoilerAlerts;
+                if (nextVal) NotificationService.requestNativePermission();
+                setState(() => _draft = _draft.copyWith(emergencyBoilerAlerts: nextVal));
               },
             ),
             const SizedBox(height: 6),

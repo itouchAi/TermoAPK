@@ -2535,6 +2535,25 @@ void main() {
     await tester.pump();
     expect(find.text('Döndür · Odaya dokun · Eko'), findsOneWidget);
 
+    // NotificationService native channel helpers safely handle headless/non-Android runtimes
+    final permAllowed = await NotificationService.requestNativePermission();
+    expect(permAllowed, isA<bool>());
+    await NotificationService.syncBackgroundMonitor();
+    final dispatchRes = await NotificationService.dispatchNotification(
+      lang: LangCode.tr,
+      locationName: 'Ev · İstanbul',
+      roomTemp: null,
+      targetTemp: 22.5,
+      boiler: const BoilerTelemetry.disconnected(),
+      settings: SystemSettingsState.defaults().copyWith(
+        hapticEnabled: false,
+        notifyChimeEnabled: false,
+      ),
+      showOverlayBanner: false,
+    );
+    expect(dispatchRes.severity, AlertSeverity.info);
+    expect(dispatchRes.title.isNotEmpty, isTrue);
+
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });

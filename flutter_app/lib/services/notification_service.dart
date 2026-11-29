@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import '../models/thermostat_state.dart';
 import 'ambient_audio_service.dart';
@@ -74,8 +76,50 @@ class NotificationDispatchResult {
 class NotificationService {
   NotificationService._();
 
+  static const MethodChannel _nativeChannel = MethodChannel('termostat_flow/notifications');
+
   static OverlayEntry? _activeOverlay;
   static Timer? _dismissTimer;
+
+  static bool get _isAndroidNative =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static Future<bool> requestNativePermission() async {
+    if (!_isAndroidNative) return true;
+    try {
+      final res = await _nativeChannel.invokeMethod<bool>('requestPermission');
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> syncBackgroundMonitor() async {
+    if (!_isAndroidNative) return;
+    try {
+      await _nativeChannel.invokeMethod<bool>('configureBackgroundMonitor');
+    } catch (_) {}
+  }
+
+  static Future<bool> _showAndroidNotification({
+    required String title,
+    required String body,
+    required AlertSeverity severity,
+    int? notificationId,
+  }) async {
+    if (!_isAndroidNative) return false;
+    try {
+      final res = await _nativeChannel.invokeMethod<bool>('showNotification', {
+        'title': title,
+        'body': body,
+        'severity': severity.name,
+        if (notificationId != null) 'id': notificationId,
+      });
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 
   static SafetyGuardStatus evaluateSafetyThresholds({
     required double? roomTemp,
@@ -173,6 +217,12 @@ class NotificationService {
       );
     }
 
+    final nativeShown = await _showAndroidNotification(
+      title: title,
+      body: body,
+      severity: severity,
+    );
+
     final tgToken = settings.telegramToken.trim();
     final tgChatId = settings.telegramChatId.trim();
     bool attempted = false;
@@ -195,16 +245,18 @@ class NotificationService {
     }
 
     final ts = formatNowTime();
+    final targetTr = nativeShown ? 'Android sistem bildirimi' : 'Uygulama içi bildirim';
+    final targetEn = nativeShown ? 'Android system notification' : 'In-app alert';
     final statusTr = attempted
         ? (delivered
-            ? '✓ Uygulama içi bildirim ve Telegram botu ($ts) ile iletildi.'
-            : '✓ Cihaz bildirimi tetiklendi; Telegram API yanıt vermedi.')
-        : '✓ Uygulama içi bildirim ($ts) tetiklendi. Telegram için Kasa\'dan token girin.';
+            ? '✓ $targetTr ve Telegram botu ($ts) ile iletildi.'
+            : '✓ $targetTr tetiklendi; Telegram API yanıt vermedi.')
+        : '✓ $targetTr ($ts) tetiklendi. Telegram için Kasa\'dan token girin.';
     final statusEn = attempted
         ? (delivered
-            ? '✓ Delivered to device banner & Telegram bot ($ts).'
-            : '✓ In-app alert triggered; Telegram API unreachable.')
-        : '✓ In-app alert ($ts) triggered. Add Telegram keys in Vault for push.';
+            ? '✓ Delivered via $targetEn & Telegram bot ($ts).'
+            : '✓ $targetEn triggered; Telegram API unreachable.')
+        : '✓ $targetEn ($ts) triggered. Add Telegram keys in Vault for push.';
 
     return NotificationDispatchResult(
       title: title,
