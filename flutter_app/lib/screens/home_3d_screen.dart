@@ -429,22 +429,26 @@ class _Home3dScreenState extends State<Home3dScreen> with SingleTickerProviderSt
                     }
                   }
                 },
-                child: CustomPaint(
-                  painter: _House3DPainter(
-                    plan: widget.floorPlan,
-                    telemetries: telMap,
-                    selectedRoomId: _selectedRoomId,
-                    yawDeg: _yawDeg,
-                    pitchDeg: _pitchDeg,
-                    zoom: _zoom,
-                    wallHeightRatio: _wallHeightRatio,
-                    focusWorld: _focusWorld,
-                    accentColor: widget.accentColor,
-                    palette: palette,
-                    boiler: widget.boiler,
-                    performanceMode: widget.performanceMode,
-                    tr: tr,
-                    onPolygonsProjected: (polys) => _hitPolygons = polys,
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    isComplex: true,
+                    willChange: false,
+                    painter: _House3DPainter(
+                      plan: widget.floorPlan,
+                      telemetries: telMap,
+                      selectedRoomId: _selectedRoomId,
+                      yawDeg: _yawDeg,
+                      pitchDeg: _pitchDeg,
+                      zoom: _zoom,
+                      wallHeightRatio: _wallHeightRatio,
+                      focusWorld: _focusWorld,
+                      accentColor: widget.accentColor,
+                      palette: palette,
+                      boiler: widget.boiler,
+                      performanceMode: widget.performanceMode,
+                      tr: tr,
+                      onPolygonsProjected: (polys) => _hitPolygons = polys,
+                    ),
                   ),
                 ),
               ),
@@ -1748,12 +1752,19 @@ class _House3DPainter extends CustomPainter {
           ? Colors.white.withValues(alpha: 0.75)
           : const Color(0xFF38BDF8).withValues(alpha: 0.22);
 
-      // Soft cast shadow under pedestal
+      // Layered cast shadow under pedestal (Impeller-fast without offscreen Gaussian blur)
+      final pedestalShadowPath = Path()..addPolygon([pb00, pb10, pb11, pb01], true);
       canvas.drawPath(
-        Path()..addPolygon([pb00, pb10, pb11, pb01], true),
+        pedestalShadowPath,
         Paint()
-          ..color = Colors.black.withValues(alpha: palette.isLight ? 0.18 : 0.55)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
+          ..color = Colors.black.withValues(alpha: palette.isLight ? 0.08 : 0.24)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 14.0
+          ..strokeJoin = StrokeJoin.round,
+      );
+      canvas.drawPath(
+        pedestalShadowPath,
+        Paint()..color = Colors.black.withValues(alpha: palette.isLight ? 0.16 : 0.48),
       );
       if (showNorth) {
         canvas.drawPath(Path()..addPolygon([pb00, pb10, pt10, pt00], true), Paint()..color = plinthSideDark);
@@ -1902,15 +1913,22 @@ class _House3DPainter extends CustomPainter {
         }
       }
 
-      // Ambient Occlusion (AO) inner wall-to-floor shadow vignette so walls look physically grounded
+      // Ambient Occlusion (AO) inner wall-to-floor shadow vignette (two-layer fast stroke)
       if (!isEco) {
+        final aoAlpha = palette.isLight ? 0.07 : 0.22;
         canvas.drawPath(
           rp.floorPath,
           Paint()
-            ..color = Colors.black.withValues(alpha: palette.isLight ? 0.14 : 0.48)
+            ..color = Colors.black.withValues(alpha: aoAlpha)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = math.max(8.0, baseScale * 0.22)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+            ..strokeWidth = math.max(12.0, baseScale * 0.26),
+        );
+        canvas.drawPath(
+          rp.floorPath,
+          Paint()
+            ..color = Colors.black.withValues(alpha: aoAlpha * 1.45)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = math.max(4.5, baseScale * 0.10),
         );
       }
 
@@ -1998,10 +2016,16 @@ class _House3DPainter extends CustomPainter {
         canvas.drawPath(
           rp.floorPath,
           Paint()
-            ..color = sigCol.withValues(alpha: 0.42)
+            ..color = sigCol.withValues(alpha: 0.18)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 5.5
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+            ..strokeWidth = 6.5,
+        );
+        canvas.drawPath(
+          rp.floorPath,
+          Paint()
+            ..color = sigCol.withValues(alpha: 0.34)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3.6,
         );
       }
     }
@@ -2034,12 +2058,11 @@ class _House3DPainter extends CustomPainter {
         canvas.drawPath(
           conduitPath,
           Paint()
-            ..color = conduitColor.withValues(alpha: conduitAlpha * 0.48)
+            ..color = conduitColor.withValues(alpha: conduitAlpha * 0.22)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 5.2
+            ..strokeWidth = 5.6
             ..strokeJoin = StrokeJoin.round
-            ..strokeCap = StrokeCap.round
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.5),
+            ..strokeCap = StrokeCap.round,
         );
       }
       canvas.drawPath(
@@ -3199,10 +3222,15 @@ class _House3DPainter extends CustomPainter {
         if (!isEco && boiler.isHeating) {
           canvas.drawCircle(
             bp,
-            11.0,
+            13.0,
             Paint()
-              ..color = hubCol.withValues(alpha: 0.45)
-              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+              ..shader = RadialGradient(
+                colors: [
+                  hubCol.withValues(alpha: 0.50),
+                  hubCol.withValues(alpha: 0.18),
+                  Colors.transparent,
+                ],
+              ).createShader(Rect.fromCircle(center: bp, radius: 13.0)),
           );
         }
         canvas.drawCircle(bp, 6.2, Paint()..color = hubCol);
@@ -3239,13 +3267,15 @@ class _House3DPainter extends CustomPainter {
       final pinProj = project(_Vec3(r.centerX, pinElevation, r.centerY));
       final pinAnchor = pinProj.pt;
 
-      // Soft contact shadow on floor under pin
+      // Soft layered contact shadow on floor under pin
       if (!isTopDown && !isEco) {
         canvas.drawOval(
-          Rect.fromCenter(center: pinBase, width: 16, height: 8),
-          Paint()
-            ..color = Colors.black.withValues(alpha: palette.isLight ? 0.22 : 0.55)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+          Rect.fromCenter(center: pinBase, width: 20, height: 10),
+          Paint()..color = Colors.black.withValues(alpha: palette.isLight ? 0.10 : 0.26),
+        );
+        canvas.drawOval(
+          Rect.fromCenter(center: pinBase, width: 13, height: 6),
+          Paint()..color = Colors.black.withValues(alpha: palette.isLight ? 0.18 : 0.44),
         );
       }
 
@@ -3305,13 +3335,16 @@ class _House3DPainter extends CustomPainter {
       final rect = Rect.fromCenter(center: cardCenter, width: pillW, height: pillH);
       final pinRect = RRect.fromRectAndRadius(rect, const Radius.circular(13));
 
-      // Teardrop shadow + selected glow
+      // Teardrop shadow + selected glow (layered translucent rects without offscreen blur)
       if (!isEco) {
+        final shadowColor = isSel ? sigCol : Colors.black;
         canvas.drawRRect(
-          pinRect.shift(const Offset(0, 3)),
-          Paint()
-            ..color = (isSel ? sigCol : Colors.black).withValues(alpha: isSel ? 0.36 : 0.34)
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, isSel ? 8 : 5),
+          pinRect.inflate(isSel ? 2.5 : 1.5).shift(const Offset(0, 3.5)),
+          Paint()..color = shadowColor.withValues(alpha: isSel ? 0.18 : 0.16),
+        );
+        canvas.drawRRect(
+          pinRect.shift(const Offset(0, 2.5)),
+          Paint()..color = shadowColor.withValues(alpha: isSel ? 0.28 : 0.28),
         );
       }
 
@@ -3377,8 +3410,45 @@ class _House3DPainter extends CustomPainter {
     onPolygonsProjected(hitPolys);
   }
 
+  static bool _telemetriesEqual(
+    Map<String, RoomEspTelemetry> a,
+    Map<String, RoomEspTelemetry> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      final other = b[entry.key];
+      if (other == null) return false;
+      final t1 = entry.value;
+      final t2 = other;
+      if (t1.online != t2.online ||
+          t1.roomTempC != t2.roomTempC ||
+          t1.radiatorHeating != t2.radiatorHeating ||
+          t1.espNodeId != t2.espNodeId) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   @override
-  bool shouldRepaint(covariant _House3DPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _House3DPainter oldDelegate) {
+    return yawDeg != oldDelegate.yawDeg ||
+        pitchDeg != oldDelegate.pitchDeg ||
+        zoom != oldDelegate.zoom ||
+        wallHeightRatio != oldDelegate.wallHeightRatio ||
+        focusWorld != oldDelegate.focusWorld ||
+        selectedRoomId != oldDelegate.selectedRoomId ||
+        !identical(plan, oldDelegate.plan) ||
+        accentColor != oldDelegate.accentColor ||
+        palette.isLight != oldDelegate.palette.isLight ||
+        palette.cardBorder != oldDelegate.palette.cardBorder ||
+        boiler.isHeating != oldDelegate.boiler.isHeating ||
+        boiler.flamePercent != oldDelegate.boiler.flamePercent ||
+        performanceMode != oldDelegate.performanceMode ||
+        tr != oldDelegate.tr ||
+        !_telemetriesEqual(telemetries, oldDelegate.telemetries);
+  }
 }
 
 class _FloorplanEditorPainter extends CustomPainter {

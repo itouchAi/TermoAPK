@@ -889,10 +889,12 @@ class _TermostatHomeShellState extends State<TermostatHomeShell> with WidgetsBin
     });
     _persist();
     if (notifyUser) {
+      final compactTr = res.messageTr.replaceAll(RegExp(r'\s+'), ' ').trim();
+      final compactEn = res.messageEn.replaceAll(RegExp(r'\s+'), ' ').trim();
       _maybeShowDisconnectedWarning(
         _targetTemp,
-        reasonOverrideTr: 'İnternet veya Firebase RTDB bağlantısı yok — hedef kombiye iletilemedi (${res.messageTr}).',
-        reasonOverrideEn: 'Internet or Firebase RTDB unavailable — target could not reach boiler (${res.messageEn}).',
+        reasonOverrideTr: 'İnternet veya Firebase RTDB bağlantısı yok — hedef kombiye iletilemedi ($compactTr).',
+        reasonOverrideEn: 'Internet or Firebase RTDB unavailable — target could not reach boiler ($compactEn).',
       );
     }
     if (wasOnline) {

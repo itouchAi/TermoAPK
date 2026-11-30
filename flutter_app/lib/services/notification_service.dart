@@ -277,7 +277,8 @@ class NotificationService {
     AlertSeverity severity = AlertSeverity.info,
   }) {
     try {
-      final overlay = Overlay.of(context, rootOverlay: true);
+      final overlay = Overlay.maybeOf(context, rootOverlay: true);
+      if (overlay == null) return;
       _dismissBanner();
 
       final Color accent;
@@ -306,67 +307,88 @@ class NotificationService {
             left: 14,
             right: 14,
             child: Material(
-              color: Colors.transparent,
+              type: MaterialType.transparency,
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF11131C).withValues(alpha: 0.96),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: accent.withValues(alpha: 0.65), width: 1.2),
-                      boxShadow: [
-                        BoxShadow(color: accent.withValues(alpha: 0.28), blurRadius: 24, offset: const Offset(0, 6)),
-                        BoxShadow(color: Colors.black.withValues(alpha: 0.65), blurRadius: 20),
-                      ],
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: accent.withValues(alpha: 0.18),
-                          ),
-                          child: Icon(icon, size: 18, color: accent),
+                  child: Dismissible(
+                    key: ValueKey('floating_banner_${identityHashCode(entry)}'),
+                    direction: DismissDirection.horizontal,
+                    onDismissed: (_) => _dismissSpecificEntry(entry),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _dismissSpecificEntry(entry),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF11131C).withValues(alpha: 0.96),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: accent.withValues(alpha: 0.65), width: 1.2),
+                          boxShadow: [
+                            BoxShadow(color: accent.withValues(alpha: 0.28), blurRadius: 24, offset: const Offset(0, 6)),
+                            BoxShadow(color: Colors.black.withValues(alpha: 0.65), blurRadius: 20),
+                          ],
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                title,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: accent.withValues(alpha: 0.18),
+                              ),
+                              child: Icon(icon, size: 18, color: accent),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    body,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.white.withValues(alpha: 0.78),
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _dismissSpecificEntry(entry),
+                              child: SizedBox(
+                                width: 32,
+                                height: 32,
+                                child: Center(
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 17,
+                                    color: Colors.white.withValues(alpha: 0.75),
+                                  ),
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                body,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.white.withValues(alpha: 0.78),
-                                  height: 1.35,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                        GestureDetector(
-                          onTap: _dismissBanner,
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: Icon(Icons.close_rounded, size: 16, color: Colors.white.withValues(alpha: 0.6)),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -378,19 +400,45 @@ class NotificationService {
 
       _activeOverlay = entry;
       overlay.insert(entry);
-      _dismissTimer = Timer(const Duration(seconds: 4), _dismissBanner);
-    } catch (_) {}
+      _dismissTimer = Timer(const Duration(seconds: 4), () => _dismissSpecificEntry(entry));
+    } catch (_) {
+      _dismissBanner();
+    }
   }
 
   static void dismissActiveBanner() => _dismissBanner();
+
+  static void _dismissSpecificEntry(OverlayEntry entry) {
+    if (identical(_activeOverlay, entry)) {
+      _dismissTimer?.cancel();
+      _dismissTimer = null;
+      _activeOverlay = null;
+    }
+    _removeEntrySafely(entry);
+  }
 
   static void _dismissBanner() {
     _dismissTimer?.cancel();
     _dismissTimer = null;
     final entry = _activeOverlay;
     _activeOverlay = null;
-    if (entry != null && entry.mounted) {
+    if (entry != null) {
+      _removeEntrySafely(entry);
+    }
+  }
+
+  static void _removeEntrySafely(OverlayEntry entry) {
+    if (!entry.mounted) return;
+    try {
       entry.remove();
+    } catch (_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (entry.mounted) {
+          try {
+            entry.remove();
+          } catch (_) {}
+        }
+      });
     }
   }
 }
